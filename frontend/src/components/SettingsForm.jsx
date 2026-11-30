@@ -79,13 +79,13 @@ export default function SettingsForm({ settings, onChange, onSave, onResetPasswo
             </div>
           </div>
 
-          {/* Contact & Residence Card */}
+          {/* Contact & Chamber Card */}
           <div className="glass-card">
-            <h2 className="section-title">Contact & Residence</h2>
+            <h2 className="section-title">Contact & Chamber</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
               <div className="form-group">
-                <label>Residence Address</label>
-                <textarea name="residence" value={settings.residence} onChange={handleChange} rows={3} style={{ resize: 'vertical' }} />
+                <label>Chamber Address</label>
+                <textarea name="chamberAddress" value={settings.chamberAddress ?? settings.residence ?? ''} onChange={handleChange} rows={3} style={{ resize: 'vertical' }} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                 <div className="form-group">
@@ -98,7 +98,7 @@ export default function SettingsForm({ settings, onChange, onSave, onResetPasswo
                 </div>
                 <div className="form-group">
                   <label>Forgot Password OTP Phone</label>
-                  <input type="text" name="forgotPasswordPhone" value={settings.forgotPasswordPhone || ''} onChange={handleChange} placeholder="+919339919973" />
+                  <input type="text" name="forgotPasswordPhone" value={settings.forgotPasswordPhone || ''} onChange={handleChange} placeholder="+919830849231" />
                 </div>
               </div>
             </div>

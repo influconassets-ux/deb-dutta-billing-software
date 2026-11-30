@@ -7,25 +7,32 @@ const User = require('../models/User');
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const path = require('path');
+const fs = require('fs');
 
-// Initialize Firebase Admin
+// Initialize Firebase Admin (optional).
+// Firebase is only needed for phone-OTP features. When no credentials are
+// present the app runs normally on passwords, so this is a one-line notice
+// rather than an error with a stack trace.
+const SERVICE_ACCOUNT_PATH = path.join(__dirname, '..', 'firebase-service-account.json');
+
 try {
-  let serviceAccount;
+  let serviceAccount = null;
   if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-    // Render production environment: parse the JSON string from env variable
+    // Production (e.g. Render): the JSON is supplied as an env variable.
     serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-  } else {
-    // Local development: read from the file (which is gitignored)
-    serviceAccount = require(path.join(__dirname, '..', 'firebase-service-account.json'));
+  } else if (fs.existsSync(SERVICE_ACCOUNT_PATH)) {
+    // Local development: read from the file (which is gitignored).
+    serviceAccount = require(SERVICE_ACCOUNT_PATH);
   }
-  
-  if (!getApps().length) {
-    initializeApp({
-      credential: cert(serviceAccount)
-    });
+
+  if (!serviceAccount) {
+    console.log('Notice: firebase-service-account.json not found in backend/ - OTP verification disabled. Password login works normally.');
+  } else if (!getApps().length) {
+    initializeApp({ credential: cert(serviceAccount) });
+    console.log('Firebase Admin initialized.');
   }
 } catch (error) {
-  console.error("Firebase Admin initialization error:", error);
+  console.error('Firebase Admin initialization failed:', error.message);
 }
 
 const Settings = require('../models/Settings');
@@ -87,7 +94,7 @@ router.post('/reset-password', async (req, res) => {
 
     // 2. Double check that the phone number matches the dynamic authorized number in Settings
     let settings = await Settings.findOne();
-    const authorizedPhone = (settings && settings.forgotPasswordPhone) ? settings.forgotPasswordPhone : '+919339919973';
+    const authorizedPhone = (settings && settings.forgotPasswordPhone) ? settings.forgotPasswordPhone : '+919830849231';
 
     if (decodedToken.phone_number !== authorizedPhone) {
       return res.status(403).json({ message: "Unauthorized phone number." });

@@ -3,13 +3,13 @@ import { useNavigate, Link } from 'react-router-dom';
 import { loginUser, resetPassword, getSettings, getLedger } from '../utils/storage';
 import { LogIn, KeyRound, Lock, Smartphone, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
-import { auth } from '../utils/firebase';
+import { auth, isFirebaseConfigured } from '../utils/firebase';
 import { useAlert } from '../context/AlertContext';
 import './Auth.css';
 
 // The phone number is now fetched dynamically from settings
 // fallback if settings fetch fails
-const FALLBACK_PHONE = '+919339919973';
+const FALLBACK_PHONE = '+919830849231';
 
 const Login = () => {
   const { showAlert } = useAlert();
@@ -28,12 +28,19 @@ const Login = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        size: 'invisible'
-      });
+    // Only when Firebase is configured, and never let a failure escape the
+    // effect: an uncaught throw here unmounts the app and the page goes blank.
+    if (isFirebaseConfigured && auth && !window.recaptchaVerifier) {
+      try {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+          size: 'invisible'
+        });
+      } catch (err) {
+        console.error('reCAPTCHA setup failed:', err);
+        window.recaptchaVerifier = null;
+      }
     }
-    
+
     // Fetch settings to get the dynamic phone number
     getSettings().then(settings => {
       if (settings && settings.forgotPasswordPhone) {
@@ -134,9 +141,6 @@ const Login = () => {
       <div id="recaptcha-container"></div>
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-logo-wrapper">
-            <img src="/logo.png" alt="Rhiddhiman Mukherjee Logo" />
-          </div>
           <h2>
             {view === 'login' ? 'Welcome Back' :
               view === 'fetching_data' ? 'Authenticating' :

@@ -9,8 +9,7 @@ const PORT = process.env.PORT || 5000;
 // Middleware
 const allowedOrigins = [
   'http://localhost:5173',
-  'https://rhiddhiman-billing-software.netlify.app',
-  'https://riddhiman-billing-software.netlify.app'
+  'https://debdatta-billing-software.netlify.app'
 ];
 if (process.env.CLIENT_URL && !allowedOrigins.includes(process.env.CLIENT_URL)) {
   allowedOrigins.push(process.env.CLIENT_URL);

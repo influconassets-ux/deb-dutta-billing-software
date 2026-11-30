@@ -58,11 +58,8 @@ export default function Header() {
       `}</style>
       <header className="custom-nav-header print-hide fade-in" style={{ position: 'relative', zIndex: 100 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <img src="/logo.png" alt="Logo" style={{ height: '45px', width: 'auto', borderRadius: '50%' }} />
-          </div>
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '800', color: 'white', letterSpacing: '-0.03em', lineHeight: '1.2' }}>Rhiddhiman Mukherjee</h2>
+            <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: '800', color: 'white', letterSpacing: '-0.03em', lineHeight: '1.2' }}>Debdatta Saha</h2>
             <div style={{ fontSize: '0.65rem', color: '#D4AF37', fontWeight: '700', letterSpacing: '0.05em', textTransform: 'uppercase' }}>ADVOCATE, HIGH COURT CALCUTTA</div>
           </div>
         </div>

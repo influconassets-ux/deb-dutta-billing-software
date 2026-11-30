@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
-import { auth } from '../utils/firebase';
+import { auth, isFirebaseConfigured } from '../utils/firebase';
 import { verifyPassword, verifyEditPin } from '../utils/storage';
 import { useAlert } from '../context/AlertContext';
 
@@ -42,6 +42,7 @@ export default function AuthGateModal({ open, onClose, onVerified, message, phon
     const container = document.getElementById(recaptchaContainerId);
     if (!container) return;
     container.innerHTML = '';
+    if (!isFirebaseConfigured || !auth) return;
     window.recaptchaVerifierAuthGate = new RecaptchaVerifier(auth, recaptchaContainerId, { size: 'normal' });
     window.recaptchaVerifierAuthGate.render().catch(() => {});
   };
@@ -87,7 +88,7 @@ export default function AuthGateModal({ open, onClose, onVerified, message, phon
         initRecaptcha();
         await window.recaptchaVerifierAuthGate.render();
       }
-      let authPhone = (phone || '+919339919973').trim();
+      let authPhone = (phone || '+919830849231').trim();
       if (!authPhone.startsWith('+')) authPhone = '+91' + authPhone;
 
       const confirmationResult = await signInWithPhoneNumber(auth, authPhone, window.recaptchaVerifierAuthGate);
@@ -208,7 +209,7 @@ export default function AuthGateModal({ open, onClose, onVerified, message, phon
           otpView === 'send' ? (
             <div>
               <p style={{ color: '#bbb', lineHeight: 1.5, fontSize: '0.9rem' }}>
-                An OTP will be sent to the registered mobile number ({phone || '+919339919973'}).
+                An OTP will be sent to the registered mobile number ({phone || '+919830849231'}).
               </p>
               <div id={recaptchaContainerId} style={{ display: 'flex', justifyContent: 'center', margin: '15px 0' }}></div>
               <div style={{ display: 'flex', gap: '10px', marginTop: '1.5rem' }}>

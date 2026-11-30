@@ -14,9 +14,9 @@ mongoose.connect(process.env.MONGODB_URI)
     console.log('Connected to DB');
     const user = await User.findOne();
     if (user) {
-      user.email = 'rhiddhiman@admin.com';
+      user.email = 'debdatta@admin.com';
       await user.save();
-      console.log('User email updated to rhiddhiman@admin.com');
+      console.log('User email updated to debdatta@admin.com');
     } else {
       console.log('No user found');
     }

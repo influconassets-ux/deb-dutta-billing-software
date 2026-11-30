@@ -4,7 +4,6 @@ import { getLedger, updateBillInLedger, getSettings, clearLedger, deleteBill, ge
 import { BookOpen, Search, FileText, IndianRupee, AlertTriangle, Trash2, Eye, X, Printer, User, UserCircle, Filter, Download, FileSpreadsheet, Camera, Edit2, RefreshCw, Lock } from 'lucide-react';
 import BillForm from '../components/BillForm';
 import BillPreview from '../components/BillPreview';
-import ClerkBillPreview from '../components/ClerkBillPreview';
 import ColumnFilterDropdown from '../components/ColumnFilterDropdown';
 import AuthGateModal from '../components/AuthGateModal';
 import { useAlert } from '../context/AlertContext';
@@ -107,7 +106,6 @@ export default function BillsLedger() {
   const [filterYear, setFilterYear] = useState(currentYear);
   const [filterStatus, setFilterStatus] = useState('All');
   const [previewBill, setPreviewBill] = useState(null);
-  const [previewType, setPreviewType] = useState('advocate'); // 'advocate' or 'clerk'
   const [isLoading, setIsLoading] = useState(() => getCachedLedger().length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState(() => getCachedLedgerTimestamp());
@@ -122,7 +120,6 @@ export default function BillsLedger() {
   // Edit & Auth State
   const [editingBill, setEditingBill] = useState(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
-  const [editPreviewType, setEditPreviewType] = useState('advocate');
   const [editHighlightField, setEditHighlightField] = useState(null);
   const [editPreviewScale, setEditPreviewScale] = useState(1);
   const editPreviewContainerRef = useRef(null);
@@ -151,7 +148,7 @@ export default function BillsLedger() {
     } else {
       setPreviewScale(1);
     }
-  }, [previewBill, previewType, feeOpen]);
+  }, [previewBill, feeOpen]);
 
   useEffect(() => {
     if (editingBill) {
@@ -174,7 +171,7 @@ export default function BillsLedger() {
       setEditPreviewScale(1);
       setEditHighlightField(null);
     }
-  }, [editingBill, editPreviewType, feeOpen]);
+  }, [editingBill, feeOpen]);
 
   // Export Modal State
   const [showExportModal, setShowExportModal] = useState(false);
@@ -566,7 +563,7 @@ export default function BillsLedger() {
       const captureArea = document.getElementById('preview-capture-area');
       if (!captureArea) return;
 
-      const prefix = previewType === 'advocate' ? 'Advocate_Bill' : 'Clerk_Bill';
+      const prefix = 'Bill';
       const filename = `${prefix}_${fileNameStr}.pdf`;
 
       // Temporarily remove transform for accurate pdf rendering
@@ -1215,20 +1212,6 @@ export default function BillsLedger() {
 
             {/* Modal Header */}
             <div className="print-hide" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', padding: '15px', gap: '15px', borderBottom: '1px solid rgba(212, 175, 55, 0.2)', backgroundColor: '#18181b' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', flex: '1 1 auto', justifyContent: 'center' }}>
-                <button
-                  style={{ flex: '1 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px 15px', backgroundColor: previewType === 'advocate' ? '#D4AF37' : 'transparent', color: previewType === 'advocate' ? 'white' : '#D4AF37', border: '1px solid #D4AF37', borderRadius: '6px', fontWeight: '600', fontSize: '0.95rem', cursor: 'pointer', transition: 'all 0.2s', whiteSpace: 'nowrap' }}
-                  onClick={() => setPreviewType('advocate')}
-                >
-                  <User size={16} /> Advocate Bill
-                </button>
-                <button
-                  style={{ flex: '1 1 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px 15px', backgroundColor: previewType === 'clerk' ? '#D4AF37' : 'transparent', color: previewType === 'clerk' ? 'white' : '#D4AF37', border: '1px solid #D4AF37', borderRadius: '6px', fontWeight: '600', fontSize: '0.95rem', cursor: 'pointer', transition: 'all 0.2s', whiteSpace: 'nowrap' }}
-                  onClick={() => setPreviewType('clerk')}
-                >
-                  <UserCircle size={16} /> Clerkage Bill
-                </button>
-              </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', flex: '1 1 auto', justifyContent: 'center' }}>
                 <button
                   onClick={handleSavePdf}
@@ -1270,11 +1253,7 @@ export default function BillsLedger() {
                   transition: 'transform 0.2s ease-out, margin-bottom 0.2s ease-out'
                 }}
               >
-                {previewType === 'advocate' ? (
-                  <BillPreview settings={settings} bill={previewBill} onSave={handleInlinePreviewSave} />
-                ) : (
-                  <ClerkBillPreview settings={settings} bill={previewBill} onSave={handleInlinePreviewSave} />
-                )}
+                <BillPreview settings={settings} bill={previewBill} onSave={handleInlinePreviewSave} />
               </div>
             </div>
 
@@ -1388,50 +1367,6 @@ export default function BillsLedger() {
                     Live Preview &amp; Click-to-Edit Mode
                   </div>
                 </div>
-              </div>
-
-              {/* Center Toggle: Advocate Bill vs Clerkage Bill Preview */}
-              <div style={{ display: 'flex', backgroundColor: '#111', borderRadius: '8px', padding: '3px', border: '1px solid #333', gap: '4px' }}>
-                <button
-                  type="button"
-                  onClick={() => setEditPreviewType('advocate')}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    backgroundColor: editPreviewType === 'advocate' ? '#D4AF37' : 'transparent',
-                    color: editPreviewType === 'advocate' ? '#000' : '#aaa',
-                    fontWeight: '600',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  <User size={14} /> Advocate Bill
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditPreviewType('clerk')}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    backgroundColor: editPreviewType === 'clerk' ? '#D4AF37' : 'transparent',
-                    color: editPreviewType === 'clerk' ? '#000' : '#aaa',
-                    fontWeight: '600',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  <UserCircle size={14} /> Clerkage Bill
-                </button>
               </div>
 
               {/* Action Buttons */}
@@ -1552,25 +1487,14 @@ export default function BillsLedger() {
                     transition: 'transform 0.2s ease-out, margin-bottom 0.2s ease-out'
                   }}
                 >
-                  {editPreviewType === 'advocate' ? (
-                    <BillPreview 
-                      settings={settings} 
-                      bill={editingBill} 
-                      onFieldClick={(field) => {
-                        setEditHighlightField(field);
-                        setTimeout(() => setEditHighlightField(null), 3000);
-                      }} 
-                    />
-                  ) : (
-                    <ClerkBillPreview 
-                      settings={settings} 
-                      bill={editingBill} 
-                      onFieldClick={(field) => {
-                        setEditHighlightField(field);
-                        setTimeout(() => setEditHighlightField(null), 3000);
-                      }} 
-                    />
-                  )}
+                  <BillPreview
+                    settings={settings}
+                    bill={editingBill}
+                    onFieldClick={(field) => {
+                      setEditHighlightField(field);
+                      setTimeout(() => setEditHighlightField(null), 3000);
+                    }}
+                  />
                 </div>
               </div>
 

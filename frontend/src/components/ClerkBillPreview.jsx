@@ -149,7 +149,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
 
         {/* Top right mobile number */}
       <div style={{ textAlign: 'right', marginBottom: '30px', fontSize: '16px', fontWeight: 'normal', color: 'black' }}>
-        <span>MOBILE NO: {settings.clerkPhone || '70447 79122'}</span>
+        <span>MOBILE NO: {settings.clerkPhone || '9674282674'}</span>
       </div>
 
         {/* Header */}
@@ -158,7 +158,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
             BILL FOR CLERKAGE
           </div>
           <div style={{ fontSize: '15px', fontWeight: 'bold', marginBottom: '8px' }}>
-            Clerk to: Mr. {settings.advocateName || 'Rhiddhiman Mukherjee'}, {settings.designation || 'Advocate'}
+            Clerk to: Mr. {settings.advocateName || 'Debdatta Saha'}, {settings.designation || 'Advocate'}
           </div>
           <div style={{ fontSize: '15px', fontWeight: 'bold', marginBottom: '8px' }}>
             The Bar Library Club, 2<sup>nd</sup> Floor High Court Main Building,
@@ -226,7 +226,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
                       <div style={{ whiteSpace: 'nowrap' }}>
                         To Clerkage In Respect Of Memo No. &nbsp;&nbsp;&nbsp; {bill.memoNo}. &nbsp;&nbsp;&nbsp; Dated: {bill.date}
                       </div>
-                      <div style={{ marginTop: '8px' }}>Of Mr. {toTitleCase(settings.advocateName || 'Rhiddhiman Mukherjee')}, Advocate</div>
+                      <div style={{ marginTop: '8px' }}>Of Mr. {toTitleCase(settings.advocateName || 'Debdatta Saha')}, Advocate</div>
                     </div>
                   </div>
                 </td>
@@ -251,14 +251,14 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
         <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '14px', marginBottom: '40px' }}>
           Please Pay The Bill Amount By Cash/ Draft/ A/C Payee Cheque Drawn<br />
           <div style={{ marginTop: '5px' }}>
-            in Favour Of <span style={{ textTransform: 'uppercase' }}>{settings.clerkName || 'SUBHENDU MAL'}</span>
+            in Favour Of <span style={{ textTransform: 'uppercase' }}>{settings.clerkName || 'SANAT KUMAR HALDER'}</span>
           </div>
         </div>
 
         {/* Clerk To section above line */}
         <div style={{ textAlign: 'right', marginBottom: '5px' }}>
           <span className="small-caps" style={{ fontSize: '14px' }}>
-            Clerk To: Mr. {toTitleCase(settings.advocateName || 'Rhiddhiman Mukherjee')}, Advocate
+            Clerk To: Mr. {toTitleCase(settings.advocateName || 'Debdatta Saha')}, Advocate
           </span>
         </div>
 
@@ -271,7 +271,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
           {/* Bank Details Box */}
           <div style={{ border: '1px solid black', padding: '10px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '2px', fontWeight: '900' }}>
             <div>BANK DETAILS:</div>
-            <div style={{ textTransform: 'uppercase' }}>{settings.clerkBankName || 'INDIAN BANK'}, {settings.clerkBranch ? settings.clerkBranch.split(',')[0] : 'MADHUSUDANPUR'}</div>
+            <div style={{ textTransform: 'uppercase' }}>{settings.clerkBankName || 'SBI'}, {settings.clerkBranch ? settings.clerkBranch.split(',')[0] : 'KRISHNADEVPUR MANDIRBAZAAR'}</div>
             {settings.clerkBranch && settings.clerkBranch.includes(',') && <div style={{ textTransform: 'uppercase' }}>{settings.clerkBranch.split(',').slice(1).join(',')}</div>}
             <div style={{ textTransform: 'uppercase' }}>
               A/C NO. : {settings.clerkAccountNo}

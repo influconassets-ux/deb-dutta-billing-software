@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, KeyRound, Lock, Smartphone, Eye, EyeOff, User, BookOpen, Hash } from 'lucide-react';
 import { verifyPassword, verifyLedgerPassword, getLedgerPasswordStatus, verifyEditPin, getEditPinStatus, resetPassword, getSettings } from '../utils/storage';
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
-import { auth } from '../utils/firebase';
+import { auth, isFirebaseConfigured } from '../utils/firebase';
 import { useAlert } from '../context/AlertContext';
 import { createPortal } from 'react-dom';
 
@@ -22,7 +22,7 @@ export default function ChangePasswordModal({ onClose }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const [authPhone, setAuthPhone] = useState('+919339919973');
+  const [authPhone, setAuthPhone] = useState('+919830849231');
   const [firebaseIdToken, setFirebaseIdToken] = useState(null);
 
   useEffect(() => {
@@ -32,15 +32,22 @@ export default function ChangePasswordModal({ onClose }) {
       }
     });
 
-    if (!window.recaptchaVerifierChangePwd) {
-      window.recaptchaVerifierChangePwd = new RecaptchaVerifier(auth, 'recaptcha-container-changepwd', {
-        size: 'invisible'
-      });
+    // Guarded: with Firebase unconfigured `auth` is null and an uncaught throw
+    // in this effect would unmount the app, leaving a blank page.
+    if (isFirebaseConfigured && auth && !window.recaptchaVerifierChangePwd) {
+      try {
+        window.recaptchaVerifierChangePwd = new RecaptchaVerifier(auth, 'recaptcha-container-changepwd', {
+          size: 'invisible'
+        });
+      } catch (err) {
+        console.error('reCAPTCHA setup failed:', err);
+        window.recaptchaVerifierChangePwd = null;
+      }
     }
 
     return () => {
       if (window.recaptchaVerifierChangePwd) {
-        window.recaptchaVerifierChangePwd.clear();
+        try { window.recaptchaVerifierChangePwd.clear(); } catch (e) {}
         window.recaptchaVerifierChangePwd = null;
       }
     };

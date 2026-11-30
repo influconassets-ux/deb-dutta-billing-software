@@ -34,15 +34,29 @@ export const sumUnbilled = (items = [], waived = false) => items.reduce((acc, it
 export const sumFees = (items = []) =>
   items.reduce((acc, item) => acc + (item?.itemType === 'remarks' ? 0 : (Number(item?.fees) || 0)), 0);
 
+// Clerkage is charged as a percentage of the fee subtotal and printed as its own
+// line just above the total on the memo. A bill may override the rate.
+export const CLERKAGE_PERCENT = 10;
+
+export const getClerkagePercent = (bill = {}) => {
+  const n = Number(bill.clerkagePercent);
+  return isNaN(n) || n < 0 ? CLERKAGE_PERCENT : n;
+};
+
 export const getBillTotals = (bill = {}) => {
   const items = Array.isArray(bill.items) ? bill.items : [];
   const itemsTotal = sumFees(items);
   const waived = !!bill.nilTotal;
   const allNilItems = items.length > 0 && items.every(i => isNilValue(i.gm) || isNilValue(i.fees));
   const isNil = waived || (itemsTotal === 0 && allNilItems);
+  const clerkagePercent = getClerkagePercent(bill);
+  // No clerkage on a bill that charges nothing.
+  const clerkage = (waived || isNil) ? 0 : Math.round(itemsTotal * clerkagePercent / 100);
   return {
-    itemsTotal,                    // sum of the fees as entered
-    total: waived ? 0 : itemsTotal, // amount actually payable
+    itemsTotal,                    // sum of the fees as entered (subtotal, before clerkage)
+    clerkagePercent,               // rate applied to the subtotal
+    clerkage,                      // clerkage amount added to the subtotal
+    total: waived ? 0 : itemsTotal + clerkage, // amount actually payable
     isNil,                         // show "NIL" instead of a number
     waived,                        // NIL because admin waived the fees
     unbilled: sumUnbilled(items, waived) // admin-only: full value not charged (NIL items + waived bill)

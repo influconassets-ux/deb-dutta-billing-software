@@ -25,6 +25,8 @@ const billSchema = new mongoose.Schema({
   }],
   // Fees stay listed item-wise, but the bill total is shown as NIL (client is not charged)
   nilTotal: { type: Boolean, default: false },
+  // Optional per-bill override of the default clerkage rate (percent of the fee subtotal).
+  clerkagePercent: { type: Number },
   status: { type: String, default: 'Due' },
   amountReceived: { type: Number, default: 0 },
   billsProvided: { type: String, default: 'No' },

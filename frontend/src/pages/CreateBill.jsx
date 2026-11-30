@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import BillForm from '../components/BillForm';
 import BillPreview from '../components/BillPreview';
-import ClerkBillPreview from '../components/ClerkBillPreview';
 import { getSettings, saveBillToLedger, getCachedSettings, deleteRoughBill } from '../utils/storage';
 import html2pdf from 'html2pdf.js';
 import { FileText } from 'lucide-react';
@@ -45,9 +44,7 @@ export default function CreateBill() {
 
   const previewRef = useRef(null);
   const advocateRef = useRef(null);
-  const clerkRef = useRef(null);
   const [scale, setScale] = useState(1);
-  const [activeTab, setActiveTab] = useState('advocate');
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
 
   useEffect(() => {
@@ -162,13 +159,10 @@ export default function CreateBill() {
       };
 
       try {
-        // Advocate Bill
-        await generateAndSavePdf(advocateRef, `Advocate_Bill_${fileNameStr}.pdf`);
+        // Memorandum of Fees (clerkage is a line on this bill, not a separate one)
+        await generateAndSavePdf(advocateRef, `Bill_${fileNameStr}.pdf`);
 
-        // Clerkage Bill
-        await generateAndSavePdf(clerkRef, `Clerk_Bill_${fileNameStr}.pdf`);
-
-        showAlert('Bill saved to Ledger & PDF documents downloaded successfully!', 'success');
+        showAlert('Bill saved to Ledger & PDF downloaded successfully!', 'success');
       } catch (err) {
         console.error("PDF Generation error:", err);
         showAlert('Failed to generate PDF documents. See console for details.', 'error');
@@ -258,45 +252,6 @@ export default function CreateBill() {
 
       <div className="preview-panel" ref={previewRef} style={{ position: 'relative' }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-          {/* Toggle Bar */}
-          <div className="print-hide" style={{
-            display: 'flex',
-            width: '100%',
-            marginBottom: '2rem',
-            borderBottom: '1px solid rgba(212, 175, 55, 0.3)'
-          }}>
-            <button
-              style={{
-                padding: '15px 30px',
-                backgroundColor: activeTab === 'advocate' ? '#D4AF37' : 'transparent',
-                color: activeTab === 'advocate' ? 'white' : '#D4AF37',
-                border: 'none',
-                fontWeight: '600',
-                fontSize: '1rem',
-                cursor: 'pointer',
-                transition: 'all 0.2s'
-              }}
-              onClick={() => setActiveTab('advocate')}
-            >
-              Advocate Bill
-            </button>
-            <button
-              style={{
-                padding: '15px 30px',
-                backgroundColor: activeTab === 'clerk' ? '#D4AF37' : 'transparent',
-                color: activeTab === 'clerk' ? 'white' : '#D4AF37',
-                border: 'none',
-                fontWeight: '600',
-                fontSize: '1rem',
-                cursor: 'pointer',
-                transition: 'all 0.2s'
-              }}
-              onClick={() => setActiveTab('clerk')}
-            >
-              Clerkage Bill
-            </button>
-          </div>
-
           <div className="preview-scaler" style={{
             transform: `scale(${scale})`,
             transformOrigin: 'top center',
@@ -307,8 +262,7 @@ export default function CreateBill() {
             flexDirection: 'column',
             alignItems: 'center'
           }}>
-            {activeTab === 'advocate' && <BillPreview settings={settings} bill={bill} />}
-            {activeTab === 'clerk' && <ClerkBillPreview settings={settings} bill={bill} />}
+            <BillPreview settings={settings} bill={bill} />
           </div>
         </div>
       </div>
@@ -317,9 +271,6 @@ export default function CreateBill() {
       <div className="print-hide" style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '210mm' }}>
         <div ref={advocateRef} style={{ width: '210mm', padding: '0', background: 'white' }}>
           <BillPreview settings={settings} bill={bill} />
-        </div>
-        <div ref={clerkRef} style={{ width: '210mm', padding: '0', background: 'white' }}>
-          <ClerkBillPreview settings={settings} bill={bill} />
         </div>
       </div>
     </div>

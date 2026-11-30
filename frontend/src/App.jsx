@@ -8,9 +8,7 @@ import SettingsPage from './pages/SettingsPage';
 import Login from './pages/Login';
 import LedgerGate from './components/LedgerGate';
 import SettingsGate from './components/SettingsGate';
-import FeeStructureDrawer from './components/FeeStructureDrawer';
 import { AlertProvider } from './context/AlertContext';
-import { FeeStructureProvider } from './context/FeeStructureContext';
 
 import './App.css';
 
@@ -22,44 +20,17 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-// Shown on every page except auth screens and Settings
-const FEE_STRUCTURE_EXCLUDED_PATHS = ['/login', '/register', '/settings'];
-
-const FEE_PANEL_WIDTH = 'min(38vw, 560px)';
-
 const AppLayout = ({ children }) => {
   const location = useLocation();
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
-  const showFeeStructure = !isAuthPage && !FEE_STRUCTURE_EXCLUDED_PATHS.includes(location.pathname);
-  const [feeOpen, setFeeOpen] = useState(false);
-
-  useEffect(() => {
-    if (!showFeeStructure) setFeeOpen(false);
-  }, [showFeeStructure]);
 
   return (
     <div className="app-container">
       <div className="ambient-mesh"></div>
       {!isAuthPage && <Header />}
-      <div
-        className={isAuthPage ? "" : "main-content-wrapper"}
-        style={!isAuthPage ? {
-          marginRight: showFeeStructure && feeOpen ? FEE_PANEL_WIDTH : 0,
-          transition: 'margin-right 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
-        } : undefined}
-      >
-        <FeeStructureProvider feeOpen={showFeeStructure && feeOpen} panelWidth={FEE_PANEL_WIDTH} closeFeeStructure={() => setFeeOpen(false)}>
-          {children}
-        </FeeStructureProvider>
+      <div className={isAuthPage ? "" : "main-content-wrapper"}>
+        {children}
       </div>
-      {showFeeStructure && (
-        <FeeStructureDrawer
-          open={feeOpen}
-          panelWidth={FEE_PANEL_WIDTH}
-          onToggle={() => setFeeOpen(o => !o)}
-          onClose={() => setFeeOpen(false)}
-        />
-      )}
     </div>
   );
 };

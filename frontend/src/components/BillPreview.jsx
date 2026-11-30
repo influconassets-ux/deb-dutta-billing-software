@@ -1,5 +1,4 @@
 import React, { useRef } from 'react';
-import { numberToWords } from '../utils/numberToWords';
 import { getBillTotals, isNilValue } from '../utils/billTotals';
 import { toTitleCase, splitCaseName } from '../utils/caseHelper';
 
@@ -11,7 +10,7 @@ const renderCaseName = (caseName) => {
     return (
       <>
         {split.p1}
-        <br />-Vs-<br />
+        <br />Vs<br />
         {split.p2}
       </>
     );
@@ -80,9 +79,11 @@ const renderWrappedLines = (text, maxChars = 45) => {
 
 // Reads edited text back out of a data-field tagged element, collapsing any
 // line breaks the browser inserted while the user typed into contentEditable.
+// Returns null when the field is not printed on this layout, so the caller can
+// keep the stored value instead of overwriting it with an empty string.
 const readField = (root, field, { preserveNewlines = false } = {}) => {
   const el = root.querySelector(`[data-field="${field}"]`);
-  if (!el) return '';
+  if (!el) return null;
   const text = el.innerText || '';
   return (preserveNewlines ? text : text.replace(/\s*\n+\s*/g, ' ')).trim();
 };
@@ -96,36 +97,35 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
     if (!root) return;
 
     const natureEls = root.querySelectorAll('[data-field="item-nature"]');
-    const gmEls = root.querySelectorAll('[data-field="item-gm"]');
     const feesEls = root.querySelectorAll('[data-field="item-fees"]');
     const items = Array.from(natureEls).map((el, i) => {
       const feesText = feesEls[i] ? (feesEls[i].innerText || '') : '';
       const feesNum = Number(feesText.replace(/[^\d.]/g, ''));
-      // Merge onto the original item so fields that aren't printed (itemType,
+      // Merge onto the original item so fields that aren't printed (itemType, GM,
       // admin-only actual GM/fees) survive an inline edit.
       return {
         ...(bill.items[i] || {}),
         nature: (el.innerText || '').trim(),
-        gm: gmEls[i] ? (gmEls[i].innerText || '').trim() : '',
         fees: isNaN(feesNum) ? 0 : feesNum
       };
     });
 
-    const updated = {
-      ...bill,
-      briefedBy: readField(root, 'briefedBy'),
-      date: readField(root, 'date'),
-      cor: readField(root, 'cor'),
-      court: readField(root, 'court'),
-      memoNo: readField(root, 'memoNo'),
-      client: readField(root, 'client', { preserveNewlines: true }),
-      caseName: readField(root, 'caseName'),
-      caseNumber: readField(root, 'caseNumber'),
-      items: items.length > 0 ? items : bill.items
-    };
+    // Only overwrite a field when it is actually printed on this layout.
+    const edited = {};
+    const assign = (key, value) => { if (value !== null) edited[key] = value; };
+    assign('briefedBy', readField(root, 'briefedBy', { preserveNewlines: true }));
+    assign('date', readField(root, 'date'));
+    assign('memoNo', readField(root, 'memoNo'));
+    assign('caseName', readField(root, 'caseName'));
+    assign('caseNumber', readField(root, 'caseNumber'));
 
-    await onSave(updated);
+    await onSave({
+      ...bill,
+      ...edited,
+      items: items.length > 0 ? items : bill.items
+    });
   };
+
   // Interactive click-to-edit helper
   const interactiveProps = (fieldKey, title) => {
     if (!onFieldClick) return {};
@@ -147,22 +147,17 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
     };
   };
 
-  // Calculate total fees
-  const { total, isNil: allNil } = getBillTotals(bill);
-  const totalInWords = numberToWords(total);
+  const { total, itemsTotal, clerkage, clerkagePercent, isNil: allNil } = getBillTotals(bill);
 
   const itemCount = bill.items.length || 0;
-  const isCompact = itemCount >= 4;
-  const isVeryCompact = itemCount >= 6;
 
-  const verticalPadding = '1.2cm';
   const headerMargin = '10px';
   const tableMargin = '15px';
   const bottomMargin = '15px';
-  const rowPadding = '10px 8px';
+  const rowPadding = '12px 8px';
   const rowSpanPadding = '10px';
   const clerkMarginTop = '10px';
-  
+
   // Only minimize the table dynamically to prevent structure breaks
   let tableZoom = 1;
   if (itemCount >= 6) {
@@ -172,6 +167,11 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
   } else if (itemCount >= 2) {
     tableZoom = 0.92;
   }
+
+  const cellBorders = { borderLeft: '1px solid black', borderRight: '1px solid black' };
+  const bankLine = [settings.bankName, settings.branch].filter(Boolean).join(', ');
+  const clerkBankLine = [settings.clerkBankName, settings.clerkBranch].filter(Boolean).join(', ');
+  const chamberAddress = settings.chamberAddress || settings.residence;
 
   return (
     <>
@@ -239,43 +239,48 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
 
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: headerMargin, fontFamily: '"Times New Roman", Times, serif' }}>
-          <div style={{ fontSize: '20pt', marginBottom: '3pt', color: 'black', fontWeight: 'normal' }}>
+          <div style={{ fontSize: '22pt', marginBottom: '3pt', color: 'black', fontWeight: 'normal' }}>
             {toTitleCase(settings.advocateName)}
           </div>
-          <div style={{ fontSize: '16pt', marginBottom: '3pt', color: 'black', fontWeight: 'normal' }}>
-            {toTitleCase(settings.designation)},
+          <div style={{ fontSize: '15pt', marginBottom: '3pt', color: 'black', fontWeight: 'normal' }}>
+            {toTitleCase(settings.designation)}
           </div>
-          <div style={{ fontSize: '20pt', color: 'black', fontWeight: 'normal' }}>
-            {toTitleCase(settings.court)}.
+          <div style={{ fontSize: '17pt', color: 'black', fontWeight: 'normal' }}>
+            {toTitleCase(settings.court)}
           </div>
         </div>
 
         {/* Thin Horizontal Line */}
-        <div style={{ borderBottom: '1px solid black', marginBottom: '15px', width: '100%' }} />
+        <div style={{ borderBottom: '1px solid black', marginBottom: '12px', width: '100%' }} />
 
         {/* Briefed by */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '15px', marginBottom: '15px', fontSize: '13pt' }}>
-          <div {...interactiveProps('briefedBy', 'Briefed by')} style={{ textAlign: 'right', padding: '2px 4px', borderRadius: '4px' }}>
-            <span>Briefed by:</span>
-            <span data-field="briefedBy" style={{ marginLeft: '10px' }}>{toTitleCase(bill.briefedBy)}</span>
-            <br />
-            <span>Advocate</span>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px', marginBottom: '12px', fontSize: '12.5pt' }}>
+          <div {...interactiveProps('briefedBy', 'Briefed by')} style={{ display: 'flex', padding: '2px 4px', borderRadius: '4px' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>Briefed by:</span>
+            <span
+              data-field="briefedBy"
+              style={{ marginLeft: '10px', whiteSpace: 'pre-line', textAlign: 'left' }}
+            >
+              {toTitleCase(bill.briefedBy)}
+            </span>
           </div>
         </div>
 
         {/* Title */}
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '14px' }}>
           <span style={{
-            fontSize: '14pt',
+            fontSize: '13pt',
             fontFamily: '"Times New Roman", Times, serif',
             fontWeight: '900',
             WebkitTextStroke: '0.3px black',
-            letterSpacing: '10px',
-            wordSpacing: '40px',
+            letterSpacing: '8px',
+            wordSpacing: '30px',
             borderBottom: '2px solid black',
-            paddingBottom: '4px',
-            paddingLeft: '15px',
-            paddingRight: '25px', /* offsets the letterSpacing on the last char and adds extra width */
+            paddingBottom: '3px',
+            // letter-spacing leaves a trailing gap after the final "S"; the matching
+            // left padding puts the glyphs (and the underline) optically centred.
+            paddingLeft: '8px',
+            paddingRight: '0',
             display: 'inline-block',
             whiteSpace: 'nowrap'
           }}>
@@ -283,125 +288,79 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
           </span>
         </div>
 
-        {/* Metadata */}
-        <div style={{ textAlign: 'right', marginBottom: headerMargin, fontSize: '12pt' }}>
-          <div>
-            <span {...interactiveProps('date', 'Date')} style={{ display: 'inline-block', padding: '2px 4px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
-              <span style={{ paddingRight: '5px' }}>Date:</span>
-              <span data-field="date">{bill.date}</span>
-            </span>
-          </div>
-          <div>
-            <span {...interactiveProps('cor', 'Honorable Judge / Court')} style={{
-              display: 'inline-block',
-              maxWidth: '100%',
-              lineHeight: '1.25',
-              wordBreak: 'break-word',
-              overflowWrap: 'break-word',
-              whiteSpace: 'normal',
-              textAlign: 'right',
-              marginTop: '2px',
-              marginBottom: '2px',
-              padding: '2px 4px',
-              borderRadius: '4px'
-            }}>
-              <span style={{ paddingRight: '5px' }}>Cor. / Court:</span>
-              <span data-field="cor">{renderWrappedLines(bill.cor, 40)}</span>
-              {bill.cor && bill.court ? ' / ' : ''}
-              <span data-field="court">{renderWrappedLines(bill.court, 40)}</span>
-            </span>
-          </div>
-          <div>
-            <span {...interactiveProps('forum', 'Forum')} style={{
-              display: 'inline-block',
-              maxWidth: '100%',
-              lineHeight: '1.25',
-              wordBreak: 'break-word',
-              overflowWrap: 'break-word',
-              whiteSpace: 'normal',
-              textAlign: 'right',
-              marginTop: '2px',
-              marginBottom: '2px',
-              padding: '2px 4px',
-              borderRadius: '4px'
-            }}>
-              <span style={{ paddingRight: '5px' }}>Forum:</span>
-              <span data-field="forum">{renderWrappedLines(bill.forum, 40)}</span>
-            </span>
-          </div>
-          <div>
-            <span {...interactiveProps('memoNo', 'Memo No.')} style={{ display: 'inline-block', padding: '2px 4px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
-              <span style={{ paddingRight: '5px' }}>Memo No.</span>
-              <span data-field="memoNo">{bill.memoNo}</span>
-            </span>
-          </div>
+        {/* Date (left) and Memo no. (right) on one line */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: headerMargin, fontSize: '12pt' }}>
+          <span {...interactiveProps('date', 'Date')} style={{ display: 'inline-block', padding: '2px 4px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+            <span style={{ paddingRight: '5px' }}>Date:</span>
+            <span data-field="date">{bill.date}</span>
+          </span>
+          <span {...interactiveProps('memoNo', 'Memo No.')} style={{ display: 'inline-block', padding: '2px 4px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+            <span style={{ paddingRight: '5px' }}>Memo no.</span>
+            <span data-field="memoNo">{bill.memoNo}</span>
+          </span>
         </div>
 
         {/* Table Section */}
         <div style={{ marginBottom: tableMargin, display: 'flex', justifyContent: 'center', flexGrow: 1, minHeight: 0 }}>
-          <table style={{ zoom: tableZoom, width: '88%', borderCollapse: 'collapse', textAlign: 'center', border: '1px solid black', fontSize: '12pt', height: '100%' }}>
+          <table style={{ zoom: tableZoom, width: '100%', borderCollapse: 'collapse', textAlign: 'center', border: '1px solid black', fontSize: '12pt', height: '100%' }}>
             <thead>
               <tr>
-                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal' }}>Client</th>
-                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal' }}>Name of the case</th>
-                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal' }}>Nature of<br />Brief</th>
-                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal' }}>GM</th>
-                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal' }}>Fees<br />(Rs.)</th>
+                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal', width: '45%' }}>Name of the Case</th>
+                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal', width: '32%' }}>Nature of Brief</th>
+                <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal', width: '23%' }}>Fees<br />(Rs.)</th>
               </tr>
             </thead>
             <tbody>
               {bill.items.length > 0 ? (
                 <>
-                  {bill.items.map((item, index) => {
-                    const needsSpacer = true;
-                    return (
-                      <tr key={index}>
-                        {index === 0 && (
-                          <td {...interactiveProps('client', 'Client Name')} rowSpan={bill.items.length + (needsSpacer ? 1 : 0)} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: rowSpanPadding, verticalAlign: 'middle', whiteSpace: 'pre-line', textAlign: 'center' }}>
-                            <span data-field="client">{toTitleCase(bill.client)}</span>
-                          </td>
-                        )}
-                        {index === 0 && (
-                          <td {...interactiveProps('caseName', 'Case Name & Parties')} rowSpan={bill.items.length + (needsSpacer ? 1 : 0)} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: rowSpanPadding, verticalAlign: 'middle', whiteSpace: 'pre-line', textAlign: 'center' }}>
-                            <span data-field="caseName">{renderCaseName(bill.caseName)}</span>
-                            {bill.caseNumber && (
-                              <>
-                                <br />
-                                <span data-field="caseNumber">{bill.caseNumber}</span>
-                              </>
-                            )}
-                          </td>
-                        )}
-                        <td {...interactiveProps('items', 'Ledger Items')} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: rowPadding, verticalAlign: 'top', textAlign: 'center', fontStyle: item.itemType === 'remarks' ? 'italic' : 'normal' }}><span data-field="item-nature">{toTitleCase(item.nature)}</span></td>
-                        <td {...interactiveProps('items', 'Ledger Items')} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: rowPadding, verticalAlign: 'top', textAlign: 'center' }}><span data-field="item-gm">{item.itemType === 'remarks' ? '' : toTitleCase(item.gm)}</span></td>
-                        <td {...interactiveProps('items', 'Ledger Items')} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: rowPadding, verticalAlign: 'top', textAlign: 'center' }}><span data-field="item-fees">{item.itemType === 'remarks' ? '' : (isNilValue(item.gm) || isNilValue(item.fees) ? 'NIL' : (item.fees ? `${item.fees}/-` : ''))}</span></td>
-                      </tr>
-                    );
-                  })}
-                  {/* CSS-based spring spacer to maintain minimum table height without hardcoded math */}
+                  {bill.items.map((item, index) => (
+                    <tr key={index}>
+                      {index === 0 && (
+                        <td
+                          {...interactiveProps('caseName', 'Case Name & Parties')}
+                          rowSpan={bill.items.length + 1}
+                          style={{ ...cellBorders, padding: rowSpanPadding, verticalAlign: 'middle', whiteSpace: 'pre-line', textAlign: 'center' }}
+                        >
+                          <span data-field="caseName">{renderCaseName(bill.caseName)}</span>
+                          {bill.caseNumber && (
+                            <>
+                              <br />
+                              <span data-field="caseNumber">{bill.caseNumber}</span>
+                            </>
+                          )}
+                        </td>
+                      )}
+                      <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center', fontStyle: item.itemType === 'remarks' ? 'italic' : 'normal' }}>
+                        <span data-field="item-nature">{renderWrappedLines(toTitleCase(item.nature), 28)}</span>
+                      </td>
+                      <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center' }}>
+                        <span data-field="item-fees">{item.itemType === 'remarks' ? '' : (isNilValue(item.gm) || isNilValue(item.fees) ? 'NIL' : (item.fees ? `${item.fees}/-` : ''))}</span>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {/* Clerkage, then a spring spacer so the table always fills the page */}
                   <tr style={{ height: '100%' }}>
-                    <td {...interactiveProps('items', 'Ledger Items')} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: 0 }}></td>
-                    <td {...interactiveProps('items', 'Ledger Items')} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: 0 }}></td>
-                    <td {...interactiveProps('items', 'Ledger Items')} style={{ borderLeft: '1px solid black', borderRight: '1px solid black', padding: 0 }}></td>
+                    <td style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'bottom', textAlign: 'center' }}>
+                      {clerkage > 0 ? `Clerkage ${clerkagePercent}%` : ''}
+                    </td>
+                    <td style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'bottom', textAlign: 'center' }}>
+                      {clerkage > 0 ? `${clerkage}/-` : ''}
+                    </td>
                   </tr>
                 </>
               ) : (
                 <tr>
-                  <td colSpan="5" {...interactiveProps('items', 'Ledger Items')} style={{ border: '1px solid black', padding: '15px' }}>No items added (Click to add)</td>
+                  <td colSpan="3" {...interactiveProps('items', 'Ledger Items')} style={{ border: '1px solid black', padding: '15px' }}>No items added (Click to add)</td>
                 </tr>
               )}
 
               {/* Total Row */}
               <tr>
-                <td colSpan="3" style={{ border: '1px solid black', borderRight: '1px solid black' }}></td>
-                <td style={{ border: '1px solid black', padding: '5px', textAlign: 'center' }}>Total:</td>
-                <td style={{ border: '1px solid black', padding: '5px', textAlign: 'center' }}>{total > 0 ? `${total}/-` : (allNil ? 'NIL' : '')}</td>
-              </tr>
-
-              {/* Total in words */}
-              <tr>
-                <td colSpan="5" style={{ border: '1px solid black', padding: '5px 15px', textAlign: 'left' }}>
-                  Total ( in words ) : <span style={{ textTransform: 'capitalize' }}>{total > 0 ? `${totalInWords} Rupees Only` : (allNil ? 'NIL' : '')}</span>
+                <td style={{ border: '1px solid black', padding: '8px', textAlign: 'center' }}>Total</td>
+                <td style={{ border: '1px solid black', padding: '8px' }}></td>
+                <td style={{ border: '1px solid black', padding: '8px', textAlign: 'center' }}>
+                  {total > 0 ? `Rs.${total}/-` : (allNil ? 'NIL' : '')}
                 </td>
               </tr>
             </tbody>
@@ -412,41 +371,43 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 'auto', marginBottom: bottomMargin, fontSize: '10pt' }}>
 
           {/* Bank Details Box */}
-          <div style={{ border: '1px solid black', padding: '10px 30px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12pt', fontFamily: '"Bookman Old Style", Georgia, serif', fontWeight: '600', color: 'black', minWidth: '320px' }}>
+          <div style={{ border: '1px solid black', padding: '12px 26px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5pt', fontFamily: '"Bookman Old Style", Georgia, serif', fontWeight: '600', color: 'black', minWidth: '320px' }}>
             <div style={{ textDecoration: 'underline', marginBottom: '2px', fontWeight: 'bold' }}>BANK DETAILS</div>
-            <div style={{ textTransform: 'uppercase' }}>{settings.bankName}</div>
-            <div style={{ textTransform: 'uppercase' }}>{settings.branch}</div>
-            <div style={{ textTransform: 'uppercase' }}>ACCOUNT NO. <span style={{ fontFamily: '"Times New Roman", Times, serif', fontWeight: '600' }}>{settings.accountNo}</span></div>
-            <div style={{ textTransform: 'uppercase' }}>IFSC CODE - <span style={{ fontFamily: '"Times New Roman", Times, serif', fontWeight: '600' }}>{settings.ifsc}</span></div>
-            <div style={{ textTransform: 'uppercase' }}>MICR CO. <span style={{ fontFamily: '"Times New Roman", Times, serif', fontWeight: '600' }}>{settings.micr}</span></div>
+            <div style={{ textTransform: 'uppercase' }}>{settings.advocateName}</div>
+            <div style={{ textTransform: 'uppercase' }}>{bankLine}</div>
+            <div style={{ textTransform: 'uppercase' }}>S/B A/C No. <span style={{ fontFamily: '"Times New Roman", Times, serif', fontWeight: '600' }}>{settings.accountNo}</span></div>
+            <div style={{ textTransform: 'uppercase' }}>IFS Code-<span style={{ fontFamily: '"Times New Roman", Times, serif', fontWeight: '600' }}>{settings.ifsc}</span></div>
+            {settings.micr && (
+              <div style={{ textTransform: 'uppercase' }}>MICR No. <span style={{ fontFamily: '"Times New Roman", Times, serif', fontWeight: '600' }}>{settings.micr}</span></div>
+            )}
             <div>PAN No. <span style={{ textTransform: 'uppercase', fontFamily: '"Times New Roman", Times, serif', fontWeight: '600' }}>{settings.pan}</span></div>
           </div>
 
           {/* Clerk Details */}
-          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px', fontFamily: '"Times New Roman", Times, serif', color: 'black', whiteSpace: 'nowrap', marginTop: clerkMarginTop }}>
-            <img
-              src="/sign.png"
-              alt="Signature"
-              style={{
-                height: '65px',
-                objectFit: 'contain',
-                marginBottom: '2px'
-              }}
-            />
+          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '1px', fontFamily: '"Times New Roman", Times, serif', fontSize: '11pt', color: 'black', whiteSpace: 'nowrap', marginTop: clerkMarginTop }}>
+            {/* Signature image removed; this keeps blank space to sign by hand.
+                To print a signature again, put the file at public/sign.png and
+                replace this spacer with:
+                <img src="/sign.png" alt="Signature" style={{ height: '46px', objectFit: 'contain', marginRight: '6px' }} /> */}
+            <div style={{ height: '46px' }} />
             <div style={{ fontWeight: 'bold', fontSize: '12pt', fontFamily: 'Georgia, serif' }}>{settings.clerkName}</div>
+            {settings.clerkPhone && <div>Mobile No. {settings.clerkPhone}</div>}
             <div style={{ fontStyle: 'italic', marginBottom: '2px' }}>{settings.clerkDesignation}</div>
-            <div style={{ fontWeight: 'bold', fontSize: '13pt', marginBottom: '2px' }}>{settings.advocateName}</div>
+            <div style={{ fontWeight: 'bold', fontSize: '12.5pt' }}>{settings.clerkAdvocate || settings.advocateName}</div>
             <div>{settings.designation}</div>
-            <div>{settings.court}</div>
+            <div style={{ marginBottom: '2px' }}>{settings.clerkCourt || settings.court}</div>
+            {clerkBankLine && <div>{clerkBankLine}</div>}
+            {settings.clerkAccountNo && <div>{settings.clerkBankName} A/c no.{settings.clerkAccountNo}</div>}
+            {settings.clerkIfsc && <div style={{ textTransform: 'uppercase' }}>IFSC: {settings.clerkIfsc}</div>}
           </div>
         </div>
 
-        {/* Residence Section */}
-        <div style={{ width: '100%', borderTop: '1.5px solid black', paddingTop: '5px', textAlign: 'center', fontSize: '12.5pt', color: 'black', lineHeight: '1.35', pageBreakInside: 'avoid' }}>
-          <div>Residence:</div>
-          <div>{settings.residence}</div>
+        {/* Chamber Section */}
+        <div style={{ width: '100%', borderTop: '1.5px solid black', paddingTop: '5px', textAlign: 'center', fontSize: '11.5pt', color: 'black', lineHeight: '1.35', pageBreakInside: 'avoid' }}>
+          <div style={{ textTransform: 'uppercase', letterSpacing: '1px' }}>Chamber</div>
+          <div>{chamberAddress}</div>
           <div>
-            Ph: {settings.phone} ; E-mail &ndash; <span style={{ textTransform: 'lowercase' }}>{settings.email}</span>
+            Email : <span style={{ textTransform: 'lowercase' }}>{settings.email}</span>; Ph : {settings.phone}
           </div>
         </div>
 

@@ -1,5 +1,23 @@
 const API_URL = import.meta.env.VITE_API_URL;
 
+// This browser may still hold cached settings, bills and a login token from a
+// different advocate's build served on the same localhost origin. Those caches
+// are shown whenever an API call fails, so stale data can appear as if it were
+// live. Bumping this value discards them once, on the next load.
+const CACHE_VERSION = 'debdatta-v1';
+const CACHE_VERSION_KEY = 'cacheVersion';
+
+try {
+  if (localStorage.getItem(CACHE_VERSION_KEY) !== CACHE_VERSION) {
+    ['cachedSettings', 'cachedLedger', 'cachedLedger_updated_at', 'cachedRoughBills', 'token']
+      .forEach(key => localStorage.removeItem(key));
+    sessionStorage.clear();
+    localStorage.setItem(CACHE_VERSION_KEY, CACHE_VERSION);
+  }
+} catch (e) {
+  // Private browsing or blocked storage: nothing cached to clear.
+}
+
 // Helper to get token
 const getToken = () => localStorage.getItem('token');
 
@@ -138,31 +156,33 @@ export const getEditPinStatus = async () => {
 };
 
 export const defaultSettings = {
-  advocateName: 'Rhiddhiman Mukherjee',
+  advocateName: 'Debdatta Saha',
   designation: 'Advocate',
   court: 'High Court at Calcutta',
-  briefedBy: 'Mr. Rowsan Kumar Jha',
-  bankName: 'STATE BANK OF INDIA',
-  branch: 'High Court Spl. Branch',
-  accountNo: '3756852410',
-  ifsc: 'SBIN000084',
-  micr: '700002100',
-  pan: 'BWMPM155K',
-  clerkName: 'Subhendu Mal',
+  briefedBy: '',
+  bankName: 'SBI',
+  branch: 'High Court Branch',
+  accountNo: '39223561227',
+  ifsc: 'SBIN0014523',
+  micr: '',
+  pan: 'IMNPS3245C',
+  clerkName: 'Sanat Kumar Halder',
   clerkDesignation: 'Clerk to',
-  clerkAdvocate: 'Rhiddhiman Mukherjee',
+  clerkAdvocate: 'Debdatta Saha',
   clerkCourt: 'High Court at Calcutta',
-  clerkPhone: '70447 79122',
-  clerkBankName: 'INDIAN BANK',
-  clerkBranch: 'MADHUSUDANPUR BRANCH, HOOGLY',
-  clerkAccountNo: '50518782873',
-  clerkIfsc: 'IDIB000M528',
-  clerkMicr: '700019216',
-  clerkPan: 'DBMPM1314R',
-  residence: '123/A, Example Street, Kolkata - 700001',
-  phone: '+91 9876543210',
-  email: 'advocate@example.com',
-  forgotPasswordPhone: '+919339919973'
+  clerkPhone: '9674282674',
+  clerkBankName: 'SBI',
+  clerkBranch: 'Krishnadevpur Mandirbazaar Branch',
+  clerkAccountNo: '41029309589',
+  clerkIfsc: 'SBIN0006666',
+  clerkMicr: '',
+  clerkPan: '',
+  chamberAddress: '6A, Kiran Sankar Roy Road, Kolkata - 700001, 3rd Floor, Right Side',
+  residence: '',
+  phone: '9830849231',
+  email: 'debdattasaha98@gmail.com',
+  clerkagePercent: 10,
+  forgotPasswordPhone: '+919830849231'
 };
 
 // Admin Settings
