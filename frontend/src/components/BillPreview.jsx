@@ -116,6 +116,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
     assign('briefedBy', readField(root, 'briefedBy', { preserveNewlines: true }));
     assign('date', readField(root, 'date'));
     assign('memoNo', readField(root, 'memoNo'));
+    assign('courtName', readField(root, 'courtName'));
     assign('caseName', readField(root, 'caseName'));
     assign('caseNumber', readField(root, 'caseNumber'));
 
@@ -321,6 +322,12 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
                           rowSpan={bill.items.length + 1}
                           style={{ ...cellBorders, padding: rowSpanPadding, verticalAlign: 'middle', whiteSpace: 'pre-line', textAlign: 'center' }}
                         >
+                          {bill.courtName && bill.courtName.trim() && (
+                            <>
+                              <span data-field="courtName">{toTitleCase(bill.courtName.trim())}</span>
+                              <br />
+                            </>
+                          )}
                           <span data-field="caseName">{renderCaseName(bill.caseName)}</span>
                           {bill.caseNumber && (
                             <>

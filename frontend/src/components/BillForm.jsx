@@ -1,85 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { generateMemoNo, getLedger, getCachedLedger, getCachedSettings, getSettings, saveSettings } from '../utils/storage';
+import { getLedger, getCachedLedger } from '../utils/storage';
+import { nextMemoNo } from '../utils/memoNo';
 import { toTitleCase, splitCaseName } from '../utils/caseHelper';
 import { getBillTotals, isNilItem } from '../utils/billTotals';
-import { expandJudgeAbbreviations } from '../utils/judgeAbbreviations';
-import JudgeAbbreviationsGuide from './JudgeAbbreviationsGuide';
-import { useAlert } from '../context/AlertContext';
-import { Search, ChevronDown, FileText, Briefcase, Plus, Trash2, Calendar, Hash, Building, User, GripVertical, Eye, Lock } from 'lucide-react';
+import { Search, ChevronDown, FileText, Briefcase, Plus, Trash2, Calendar, Hash, Building, User, GripVertical, Lock } from 'lucide-react';
 
 export default function BillForm({ bill, onChange, isRough = false, highlightField = null }) {
-  const { showAlert } = useAlert();
   const dropdownRef = useRef(null);
-  const [showJudgeGuide, setShowJudgeGuide] = useState(false);
-  const [customAbbreviations, setCustomAbbreviations] = useState(getCachedSettings()?.customAbbreviations || []);
-  const [hiddenBuiltinAbbreviations, setHiddenBuiltinAbbreviations] = useState(getCachedSettings()?.hiddenBuiltinAbbreviations || []);
-
-  useEffect(() => {
-    getSettings().then(s => {
-      if (s && Array.isArray(s.customAbbreviations)) setCustomAbbreviations(s.customAbbreviations);
-      if (s && Array.isArray(s.hiddenBuiltinAbbreviations)) setHiddenBuiltinAbbreviations(s.hiddenBuiltinAbbreviations);
-    }).catch(() => {});
-  }, []);
-
-  const handleAddCustomAbbreviation = async (abbr, full) => {
-    const updated = [...customAbbreviations, { abbr, full }];
-    setCustomAbbreviations(updated);
-    try {
-      const saved = await saveSettings({ ...getCachedSettings(), customAbbreviations: updated });
-      setCustomAbbreviations(saved.customAbbreviations || updated);
-      showAlert('Abbreviation saved', 'success');
-    } catch (err) {
-      setCustomAbbreviations(customAbbreviations);
-      showAlert('Failed to save abbreviation', 'error');
-    }
-  };
-
-  const handleRemoveCustomAbbreviation = async (index) => {
-    const updated = customAbbreviations.filter((_, i) => i !== index);
-    setCustomAbbreviations(updated);
-    try {
-      const saved = await saveSettings({ ...getCachedSettings(), customAbbreviations: updated });
-      setCustomAbbreviations(saved.customAbbreviations || updated);
-    } catch (err) {
-      setCustomAbbreviations(customAbbreviations);
-      showAlert('Failed to remove abbreviation', 'error');
-    }
-  };
-
-  // "Deleting" a built-in abbreviation hides it from the reference list and stops it
-  // from being auto-expanded, by remembering it (case-insensitive) in Settings.
-  const handleHideBuiltinAbbreviations = async (abbrs) => {
-    const toHide = abbrs.filter(a => !hiddenBuiltinAbbreviations.some(h => h.toLowerCase() === a.toLowerCase()));
-    if (toHide.length === 0) return;
-    const updated = [...hiddenBuiltinAbbreviations, ...toHide];
-    setHiddenBuiltinAbbreviations(updated);
-    try {
-      const saved = await saveSettings({ ...getCachedSettings(), hiddenBuiltinAbbreviations: updated });
-      setHiddenBuiltinAbbreviations(saved.hiddenBuiltinAbbreviations || updated);
-    } catch (err) {
-      setHiddenBuiltinAbbreviations(hiddenBuiltinAbbreviations);
-      showAlert('Failed to remove abbreviation', 'error');
-    }
-  };
   const [pastCaseNames, setPastCaseNames] = useState([]);
   const [pastParty1s, setPastParty1s] = useState([]);
   const [pastParty2s, setPastParty2s] = useState([]);
   const [pastOthersText, setPastOthersText] = useState([]);
-  const [pastClients, setPastClients] = useState([]);
   const [pastBriefedBys, setPastBriefedBys] = useState([]);
   const [pastCaseNumbers, setPastCaseNumbers] = useState([]);
   const [ledger, setLedger] = useState(getCachedLedger());
   const [isLedgerLoaded, setIsLedgerLoaded] = useState(true); // Treat as loaded instantly from cache
   const dateRef = useRef(null);
   const memoNoRef = useRef(null);
-  const corRef = useRef(null);
-  const courtRef = useRef(null);
-  const forumRef = useRef(null);
+  const courtNameRef = useRef(null);
   const caseNameRef = useRef(null);
   const party1Ref = useRef(null);
   const party2Ref = useRef(null);
   const othersTextRef = useRef(null);
-  const clientRef = useRef(null);
   const briefedByRef = useRef(null);
   const caseNumberRef = useRef(null);
   const itemsRef = useRef(null);
@@ -138,8 +80,6 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
       setPastParty2s(uniqueParties);
       setPastOthersText(uniqueParties);
 
-      const clients = bills.map(b => b.client).filter(Boolean);
-      setPastClients([...new Set(clients)]);
       const briefedBys = bills.map(b => b.briefedBy).filter(Boolean);
       setPastBriefedBys([...new Set(briefedBys)]);
       const caseNumbers = bills.map(b => b.caseNumber).filter(Boolean);
@@ -155,114 +95,23 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
 
     if (isRough) return;
     if (!bill._id && !bill.id && bill.date && bill.date.includes('-')) {
-      const parts = bill.date.split('-');
-      if (parts.length === 3) {
-        const mm = parts[1];
-        const yyyy = parts[2];
-        const monthNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-        const monthIndex = parseInt(mm, 10) - 1;
-        const monthName = monthNames[monthIndex];
-
-        const billsThisYear = ledger.filter(b => b.date && b.date.endsWith(`-${yyyy}`));
-        const billsThisMonth = ledger.filter(b => b.date && b.date.endsWith(`-${mm}-${yyyy}`));
-
-        const yearlyCount = billsThisYear.length + 1;
-        const monthlyCount = billsThisMonth.length + 1;
-
-        const formattedYearly = String(yearlyCount).padStart(2, '0');
-        const formattedMonthly = String(monthlyCount).padStart(2, '0');
-
-        const generatedMemo = `${formattedYearly}/${formattedMonthly}/${monthName}/${yyyy}`;
-        if (bill.memoNo !== generatedMemo) {
-          onChange({ ...bill, memoNo: generatedMemo });
-        }
+      // M/<serial for the year>/<MONTH>/<year>, following the last ledger entry.
+      const generatedMemo = nextMemoNo(ledger, bill.date);
+      if (generatedMemo && bill.memoNo !== generatedMemo) {
+        onChange({ ...bill, memoNo: generatedMemo });
       }
     }
   }, [bill.date, ledger, isLedgerLoaded, isRough]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    const excludeFields = ['date', 'memoNo', 'caseNumber', 'cor', 'remarks'];
+    const excludeFields = ['date', 'memoNo', 'caseNumber', 'remarks'];
     let finalValue = value;
     if (!excludeFields.includes(name) && typeof value === 'string') {
       finalValue = toTitleCase(value);
     }
     onChange({ ...bill, [name]: finalValue });
   };
-
-  // Tracks, per field, how much of the text is already "settled" (expanded and
-  // never to be reprocessed again) so repeatedly pressing space - or blurring,
-  // or reopening a bill that already has text in it - can't re-run expansion
-  // over text it already expanded. Some abbreviations' own expansion still
-  // matches the same (or another) pattern (e.g. custom "hon" -> "The Hon'ble"
-  // still contains "Hon" as a clean token), so re-running expansion on text
-  // that was already expanded compounds forever unless that region is never
-  // touched again once settled.
-  const abbrevSettledLengthRef = useRef({});
-  const lastBillIdentityRef = useRef(undefined);
-
-  // Whenever a *different* bill is loaded (or on first mount), treat whatever
-  // text it already has as settled/historical - never run it through expansion,
-  // only text typed from this point on. This is what stops already-saved
-  // (possibly already-corrupted) text from being re-expanded further just by
-  // opening it or clicking away from the field.
-  useEffect(() => {
-    const identity = bill._id || bill.id || bill.roughId || 'new';
-    if (lastBillIdentityRef.current !== identity) {
-      lastBillIdentityRef.current = identity;
-      abbrevSettledLengthRef.current = {
-        cor: (bill.cor || '').length,
-        forum: (bill.forum || '').length
-      };
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bill._id, bill.id, bill.roughId]);
-
-  // Expand abbreviations as soon as the user finishes a token with a space/newline
-  const makeAbbrevFieldChangeHandler = (field) => (e) => {
-    const raw = e.target.value;
-    let finalValue = raw;
-
-    const settledLenRaw = abbrevSettledLengthRef.current[field] || 0;
-    const settledLen = Math.min(settledLenRaw, raw.length); // clamp in case text was deleted
-
-    if (/[ \n]$/.test(raw)) {
-      const settledPart = raw.slice(0, settledLen);
-      const pendingTail = raw.slice(settledLen, -1); // unsettled text since the last successful expansion
-      const trailingChar = raw.slice(-1);
-      const expandedTail = expandJudgeAbbreviations(pendingTail, customAbbreviations, hiddenBuiltinAbbreviations);
-
-      if (expandedTail !== pendingTail) {
-        // A match fired - lock this portion in as settled so it's never re-expanded.
-        finalValue = settledPart + expandedTail + trailingChar;
-        abbrevSettledLengthRef.current[field] = settledPart.length + expandedTail.length + 1;
-      } else {
-        // No match yet - leave pendingTail accumulating across further spaces
-        // (needed for multi-word abbreviations like "JM 1st Class").
-        finalValue = raw;
-        abbrevSettledLengthRef.current[field] = settledLen;
-      }
-    } else {
-      abbrevSettledLengthRef.current[field] = settledLen;
-    }
-
-    onChange({ ...bill, [field]: finalValue });
-  };
-
-  const makeAbbrevFieldBlurHandler = (field) => (e) => {
-    const raw = e.target.value;
-    const settledLen = Math.min(abbrevSettledLengthRef.current[field] || 0, raw.length);
-    const settledPart = raw.slice(0, settledLen);
-    const pendingTail = raw.slice(settledLen); // only catches a trailing word typed without a trailing space
-    const expandedTail = expandJudgeAbbreviations(pendingTail, customAbbreviations, hiddenBuiltinAbbreviations);
-    const finalValue = settledPart + expandedTail;
-
-    if (finalValue !== bill[field]) onChange({ ...bill, [field]: finalValue });
-    abbrevSettledLengthRef.current[field] = finalValue.length;
-  };
-
-  const handleCorChange = makeAbbrevFieldChangeHandler('cor');
-  const handleForumChange = makeAbbrevFieldChangeHandler('forum');
 
   const getCaseDetails = () => {
     if (bill.caseType) {
@@ -326,20 +175,11 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
       case 'memo':
         target = memoNoRef.current;
         break;
-      case 'cor':
-        target = corRef.current;
-        break;
-      case 'court':
-        target = courtRef.current;
-        break;
-      case 'forum':
-        target = forumRef.current;
+      case 'courtName':
+        target = courtNameRef.current;
         break;
       case 'briefedBy':
         target = briefedByRef.current;
-        break;
-      case 'client':
-        target = clientRef.current;
         break;
       case 'caseName':
       case 'case':
@@ -458,28 +298,6 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
       }
     }
     onChange({ ...bill, caseType: 'Others', party1: currentParty1, party2: currentParty2, othersText: val, caseName: val });
-  };
-
-  const handleClientChange = (e) => {
-    let val = toTitleCase(e.target.value);
-    e.target.value = val;
-    const isInsertion = e.nativeEvent.inputType === 'insertText' || !e.nativeEvent.inputType;
-    
-    if (isInsertion && val.length > 0) {
-      const match = pastClients.find(c => c.toLowerCase().startsWith(val.toLowerCase()));
-      if (match) {
-        const isUserUpper = val.length >= 2 && val === val.toUpperCase() && /[A-Z]/.test(val);
-        const matchToUse = isUserUpper ? match.toUpperCase() : match;
-        onChange({ ...bill, client: matchToUse });
-        setTimeout(() => {
-          if (clientRef.current) {
-            clientRef.current.setSelectionRange(val.length, matchToUse.length);
-          }
-        }, 0);
-        return;
-      }
-    }
-    handleChange(e);
   };
 
   const handleBriefedByChange = (e) => {
@@ -623,62 +441,11 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem' }}>
-            <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px', lineHeight: '1' }}>
-                <label style={{ fontSize: '0.85rem', color: '#a1a1aa' }}>Honorable Judge (Coram)</label>
-                <button
-                  type="button"
-                  onClick={() => setShowJudgeGuide(true)}
-                  title="View abbreviation guide"
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: '3px',
-                    background: 'transparent', border: 'none', padding: 0, margin: 0,
-                    color: '#D4AF37', cursor: 'pointer', fontSize: '0.78rem', fontWeight: '600',
-                    lineHeight: '1', whiteSpace: 'nowrap', flexShrink: 0
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
-                >
-                  <Eye size={12} /> Glossary of Abbreviations
-                </button>
-              </div>
-              <textarea
-                ref={corRef}
-                name="cor"
-                value={bill.cor || ''}
-                onChange={handleCorChange}
-                onBlur={makeAbbrevFieldBlurHandler('cor')}
-                placeholder="Enter judge name"
-                rows={2}
-                style={{ resize: 'vertical', backgroundColor: '#111111', border: '1px solid #333', padding: '10px', borderRadius: '4px', color: 'white', ...getHighlightStyle('cor') }}
-              />
-            </div>
-            <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <label style={{ fontSize: '0.85rem', color: '#a1a1aa' }}>Court No.</label>
-              <input ref={courtRef} type="text" name="court" value={bill.court || ''} onChange={handleChange} placeholder="Enter court no." style={{ backgroundColor: '#111111', border: '1px solid #333', padding: '10px', borderRadius: '4px', color: 'white', ...getHighlightStyle('court') }} />
-            </div>
-            <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <label style={{ fontSize: '0.85rem', color: '#a1a1aa' }}>Forum</label>
-              <textarea ref={forumRef} name="forum" value={bill.forum || ''} onChange={handleForumChange} onBlur={makeAbbrevFieldBlurHandler('forum')} placeholder="Enter forum" rows={2} style={{ resize: 'vertical', backgroundColor: '#111111', border: '1px solid #333', padding: '10px', borderRadius: '4px', color: 'white', ...getHighlightStyle('forum') }} />
-            </div>
-          </div>
-          <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            <label style={{ fontSize: '0.85rem', color: '#a1a1aa' }}>Briefed by</label>
-            <input ref={briefedByRef} type="text" name="briefedBy" value={bill.briefedBy || ''} onChange={handleBriefedByChange} placeholder="Enter advocate name" style={{ backgroundColor: '#111111', border: '1px solid #333', padding: '10px', borderRadius: '4px', color: 'white', ...getHighlightStyle('briefedBy') }} />
-          </div>
+        <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+          <label style={{ fontSize: '0.85rem', color: '#a1a1aa' }}>Briefed by</label>
+          <input ref={briefedByRef} type="text" name="briefedBy" value={bill.briefedBy || ''} onChange={handleBriefedByChange} placeholder="Enter advocate name" style={{ backgroundColor: '#111111', border: '1px solid #333', padding: '10px', borderRadius: '4px', color: 'white', ...getHighlightStyle('briefedBy') }} />
         </div>
       </div>
-        
-      {/* Client Details Section */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '700', color: 'white' }}>Client Details</h3>
-          <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            <label style={{ fontSize: '0.85rem', color: '#a1a1aa' }}>Client Name</label>
-            <textarea ref={clientRef} name="client" value={bill.client} onChange={handleClientChange} rows={3} style={{ resize: 'vertical', backgroundColor: '#111111', border: '1px solid #333', padding: '10px', borderRadius: '4px', color: 'white', ...getHighlightStyle('client') }} />
-          </div>
-        </div>
 
         {/* Case Info Section */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -695,6 +462,19 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
                 <option value="Appearance">Appearance</option>
                 <option value="Others">Others</option>
               </select>
+            </div>
+
+            <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+              <label style={{ fontSize: '0.85rem', color: '#a1a1aa' }}>Court Name (Optional)</label>
+              <input
+                ref={courtNameRef}
+                type="text"
+                name="courtName"
+                value={bill.courtName || ''}
+                onChange={handleChange}
+                placeholder="Enter court name (optional)"
+                style={{ backgroundColor: '#111111', border: '1px solid #333', padding: '10px', borderRadius: '4px', color: 'white', ...getHighlightStyle('courtName') }}
+              />
             </div>
             
             {currentCaseType === 'Appearance' ? (
@@ -991,16 +771,6 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
         />
       </div>
     </div>
-    {showJudgeGuide && (
-      <JudgeAbbreviationsGuide
-        onClose={() => setShowJudgeGuide(false)}
-        customAbbreviations={customAbbreviations}
-        onAddCustom={handleAddCustomAbbreviation}
-        onRemoveCustom={handleRemoveCustomAbbreviation}
-        hiddenBuiltinAbbreviations={hiddenBuiltinAbbreviations}
-        onHideBuiltin={handleHideBuiltinAbbreviations}
-      />
-    )}
     </>
   );
 }

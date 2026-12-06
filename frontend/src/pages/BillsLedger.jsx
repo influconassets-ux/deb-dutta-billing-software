@@ -13,6 +13,7 @@ import { getBillTotals, isNilItem, getForgoneFees, getForgoneItems } from '../ut
 import { saveAs } from 'file-saver';
 import html2pdf from 'html2pdf.js';
 import html2canvas from 'html2canvas';
+import { parseMemoNo } from '../utils/memoNo';
 
 const SkeletonRow = () => (
   <tr>
@@ -525,10 +526,10 @@ export default function BillsLedger() {
 
     let billNo = '';
     let year = new Date().getFullYear();
-    if (previewBill.memoNo) {
-      const parts = previewBill.memoNo.split('/');
-      billNo = parts[0] || '';
-      if (parts.length === 4) year = parts[3];
+    const parsedMemo = parseMemoNo(previewBill.memoNo);
+    if (parsedMemo) {
+      billNo = parsedMemo.serialText || '';
+      if (parsedMemo.year) year = parsedMemo.year;
     }
 
     const safeClientName = (previewBill.client || '').replace(/\n/g, ' ').trim();
@@ -1002,7 +1003,7 @@ export default function BillsLedger() {
                                 </div>
                               ))}
                             </div></td>
-                            <td style={tdStyle} data-label="Client"><span style={{ fontWeight: '600', color: '#FFF' }}>{bill.client.split('\n')[0]}</span></td>
+                            <td style={tdStyle} data-label="Client"><span style={{ fontWeight: '600', color: '#FFF' }}>{(bill.client || '').split('\n')[0] || '-'}</span></td>
                             <td style={tdStyle} data-label="Briefed By"><span style={{ color: '#aaa' }}>{bill.briefedBy || '-'}</span></td>
                             <td style={{ ...tdStyle, textAlign: 'right' }} data-label="Amount (Rs.)">{isAllNilBill ? (
                               <span

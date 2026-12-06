@@ -7,6 +7,7 @@ import html2pdf from 'html2pdf.js';
 import { FileText } from 'lucide-react';
 import { useAlert } from '../context/AlertContext';
 import { useFeeStructure } from '../context/FeeStructureContext';
+import { parseMemoNo } from '../utils/memoNo';
 
 export default function CreateBill() {
   const { showAlert } = useAlert();
@@ -95,10 +96,10 @@ export default function CreateBill() {
 
       let billNo = '';
       let year = new Date().getFullYear();
-      if (bill.memoNo) {
-        const parts = bill.memoNo.split('/');
-        billNo = parts[0] || '';
-        if (parts.length === 4) year = parts[3];
+      const parsedMemo = parseMemoNo(bill.memoNo);
+      if (parsedMemo) {
+        billNo = parsedMemo.serialText || '';
+        if (parsedMemo.year) year = parsedMemo.year;
       }
 
       const safeClientName = (bill.client || '').replace(/\n/g, ' ').trim();

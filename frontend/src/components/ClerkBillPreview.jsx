@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { numberToWords } from '../utils/numberToWords';
 import { getBillTotals } from '../utils/billTotals';
 import { toTitleCase, splitCaseName } from '../utils/caseHelper';
+import { parseMemoNo } from '../utils/memoNo';
 
 const renderCaseName = (caseName) => {
   if (!caseName) return '';
@@ -38,6 +39,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
       ...bill,
       date: readField(root, 'date'),
       client: readField(root, 'client', { preserveNewlines: true }),
+      courtName: root.querySelector('[data-field="courtName"]') ? readField(root, 'courtName') : bill.courtName,
       caseName: readField(root, 'caseName'),
       caseNumber: readField(root, 'caseNumber')
     };
@@ -70,13 +72,11 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
   const clerkageFee = Math.round(total * 0.10);
   const totalInWords = numberToWords(clerkageFee);
 
+  // Memo no. on the clerkage bill is the serial and the year, e.g. 478/2026.
   let clerkMemoNo = bill.memoNo || '';
-  if (bill.memoNo) {
-    const parts = bill.memoNo.split('/');
-    if (parts.length === 4) {
-      // Assuming format: {yearlyCount}/{monthlyCount}/{monthName}/{yyyy}
-      clerkMemoNo = `${parts[0]}/${parts[3]}`;
-    }
+  const parsedMemo = parseMemoNo(bill.memoNo);
+  if (parsedMemo && parsedMemo.serialText && parsedMemo.year) {
+    clerkMemoNo = `${parsedMemo.serialText}/${parsedMemo.year}`;
   }
 
   return (
@@ -207,8 +207,14 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
                     </div>
 
 
-                    {(bill.caseName || bill.caseNumber) && (
+                    {(bill.courtName || bill.caseName || bill.caseNumber) && (
                       <div {...interactiveProps('caseName', 'Case Details')} style={{ fontSize: '16px', marginBottom: '40px', whiteSpace: 'pre-line', borderRadius: '4px' }}>
+                        {bill.courtName && bill.courtName.trim() && (
+                          <>
+                            <span data-field="courtName">{toTitleCase(bill.courtName.trim())}</span>
+                            <br />
+                          </>
+                        )}
                         <span data-field="caseName">{renderCaseName(bill.caseName)}</span>
                         {bill.caseNumber && (
                           <>

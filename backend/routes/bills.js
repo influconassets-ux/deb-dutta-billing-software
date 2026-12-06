@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const Bill = require('../models/Bill');
+const { nextMemoNo } = require('../utils/memoNo');
 
-// Generate Memo No
+// Generate Memo No - format M/478/DEC/2026, continuing the ledger's sequence
 router.get('/generate-memo', async (req, res) => {
   try {
     const dateStr = req.query.date; // Expected format: DD-MM-YYYY
@@ -10,33 +11,16 @@ router.get('/generate-memo', async (req, res) => {
       return res.status(400).json({ message: 'Invalid date format. Expected DD-MM-YYYY' });
     }
 
-    const parts = dateStr.split('-');
-    const dd = parts[0];
-    const mm = parts[1];
-    const yyyy = parts[2];
+    const yyyy = dateStr.split('-')[2];
 
-    const monthNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-    const monthIndex = parseInt(mm, 10) - 1;
-    const monthName = monthNames[monthIndex];
+    // Every bill of that year, so the new serial follows the last one issued.
+    const billsThisYear = await Bill.find({ date: new RegExp(`-${yyyy}$`) }, 'memoNo date').lean();
 
-    // Find all bills for the given year
-    const yearRegex = new RegExp(`-${yyyy}$`);
-    const billsThisYear = await Bill.find({ date: yearRegex });
-    
-    // Find all bills for the given month and year
-    const monthYearRegex = new RegExp(`-${mm}-${yyyy}$`);
-    const billsThisMonth = await Bill.find({ date: monthYearRegex });
+    const memoNo = nextMemoNo(billsThisYear, dateStr);
+    if (!memoNo) {
+      return res.status(400).json({ message: 'Invalid date format. Expected DD-MM-YYYY' });
+    }
 
-    // Assuming we want the next number, we add 1 to the current count
-    const yearlyCount = billsThisYear.length + 1;
-    const monthlyCount = billsThisMonth.length + 1;
-
-    // Format: 03/01/FEB/2026
-    const formattedYearly = String(yearlyCount).padStart(2, '0');
-    const formattedMonthly = String(monthlyCount).padStart(2, '0');
-    
-    const memoNo = `${formattedYearly}/${formattedMonthly}/${monthName}/${yyyy}`;
-    
     res.json({ memoNo });
   } catch (err) {
     res.status(500).json({ message: err.message });

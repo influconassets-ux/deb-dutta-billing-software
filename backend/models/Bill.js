@@ -4,6 +4,7 @@ const billSchema = new mongoose.Schema({
   date: { type: String, required: true },
   memoNo: { type: String },
   court: { type: String },
+  courtName: { type: String },
   briefedBy: { type: String },
   client: { type: String },
   caseName: { type: String },

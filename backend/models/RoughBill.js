@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const roughBillSchema = new mongoose.Schema({
   date: { type: String, required: true },
   court: { type: String },
+  courtName: { type: String },
   briefedBy: { type: String },
   client: { type: String },
   caseName: { type: String },
