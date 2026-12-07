@@ -8,6 +8,7 @@ import { FileText } from 'lucide-react';
 import { useAlert } from '../context/AlertContext';
 import { useFeeStructure } from '../context/FeeStructureContext';
 import { parseMemoNo } from '../utils/memoNo';
+import { pdfOptions, waitForPaint } from '../utils/pdfExport';
 
 export default function CreateBill() {
   const { showAlert } = useAlert();
@@ -87,13 +88,6 @@ export default function CreateBill() {
         }
       }
 
-      const pdfOptions = {
-        margin: 0,
-        image: { type: 'jpeg', quality: 1.0 },
-        html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-      };
-
       let billNo = '';
       let year = new Date().getFullYear();
       const parsedMemo = parseMemoNo(bill.memoNo);
@@ -130,14 +124,10 @@ export default function CreateBill() {
       // Strip only invalid Windows filename characters, allowing everything else
       const fileNameStr = rawFileName.replace(/[<>:"\\|?*]/g, '_').replace(/\s+/g, ' ');
       const generateAndSavePdf = async (elementRef, filename) => {
-        const opt = {
-          margin: 0,
-          filename: filename,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: 'avoid-all' }
-        };
+        // Let webfonts settle and the hidden sheet finish its fit-to-page pass
+        // before rasterising, so the PDF matches the sheet on every machine.
+        await waitForPaint();
+        const opt = pdfOptions(filename, elementRef.current);
 
         if (window.showSaveFilePicker) {
           try {

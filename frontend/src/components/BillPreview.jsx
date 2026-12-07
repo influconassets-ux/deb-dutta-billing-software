@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useLayoutEffect } from 'react';
 import { getBillTotals, isNilValue } from '../utils/billTotals';
 import { toTitleCase, splitCaseName } from '../utils/caseHelper';
 
@@ -88,8 +88,102 @@ const readField = (root, field, { preserveNewlines = false } = {}) => {
   return (preserveNewlines ? text : text.replace(/\s*\n+\s*/g, ' ')).trim();
 };
 
+// --------------------------------------------------------------------------
+// Fit-to-page
+//
+// The sheet is a fixed A4 box (210mm x 282mm). How much room the text actually
+// needs inside that box depends on the fonts the machine has installed: a PC
+// without "Bookman Old Style" falls back to Georgia, whose glyphs are wider and
+// taller, so blocks that just fit on one machine spill over on another - which
+// is why a saved bill came out with the bank box and the clerk block printed on
+// top of each other on the client's computer while it looked fine here.
+//
+// Instead of assuming every machine has the same fonts, we measure the content
+// once it is laid out and, if it needs more room than the page has, give it
+// exactly the room it asked for and scale the whole block back down to fit.
+// Proportions, alignment and spacing are preserved; only the overall size
+// changes, and only on machines that actually need it.
+// --------------------------------------------------------------------------
+function useFitToPage(contentRef, deps) {
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!content) return undefined;
+
+    let frame = null;
+    let cancelled = false;
+
+    const reset = () => {
+      content.style.transform = 'none';
+      content.style.transformOrigin = 'top center';
+      content.style.height = '';
+      content.style.width = '100%';
+      content.style.flexGrow = '1';
+      content.style.marginBottom = '0px';
+    };
+
+    const fit = () => {
+      if (cancelled || !content.isConnected) return;
+      reset();
+
+      // clientHeight/clientWidth = the room the page gives us.
+      // scrollHeight/scrollWidth = the room the content needs.
+      const availHeight = content.clientHeight;
+      const availWidth = content.clientWidth;
+      if (!availHeight || !availWidth) return;
+
+      let neededHeight = Math.max(availHeight, content.scrollHeight);
+      let neededWidth = Math.max(availWidth, content.scrollWidth);
+
+      if (neededHeight <= availHeight + 1 && neededWidth <= availWidth + 1) return;
+
+      // Hand the content the space it asked for, then re-measure once, because
+      // the extra room can change how the text wraps.
+      for (let pass = 0; pass < 2; pass += 1) {
+        content.style.transform = 'none';
+        content.style.flexGrow = '0';
+        content.style.height = `${neededHeight}px`;
+        content.style.width = `${neededWidth}px`;
+        const settledHeight = Math.max(neededHeight, content.scrollHeight);
+        const settledWidth = Math.max(neededWidth, content.scrollWidth);
+        if (settledHeight === neededHeight && settledWidth === neededWidth) break;
+        neededHeight = settledHeight;
+        neededWidth = settledWidth;
+      }
+
+      const scale = Math.min(availHeight / neededHeight, availWidth / neededWidth);
+      content.style.transformOrigin = 'top center';
+      content.style.transform = `scale(${scale})`;
+      // The unscaled box still takes up its full height in the flex column;
+      // pull the leftover back so the sheet stays exactly A4 tall.
+      content.style.marginBottom = `${-(neededHeight - availHeight)}px`;
+    };
+
+    const schedule = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+
+    schedule();
+
+    // Fonts can resolve after the first paint; re-fit once they do.
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { if (!cancelled) schedule(); }).catch(() => {});
+    }
+
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelled = true;
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('resize', schedule);
+    };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export default function BillPreview({ settings, bill, onFieldClick = null, onSave = null }) {
   const containerRef = useRef(null);
+  const contentRef = useRef(null);
+
+  useFitToPage(contentRef, [bill, settings]);
 
   const handleBlurSave = async () => {
     if (!onSave) return;
@@ -179,10 +273,18 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
       <style>
         {`
           .bill-paper, .bill-paper * {
-            font-family: "Bookman Old Style", Georgia, serif;
+            /* Keep the fallback chain explicit and identical everywhere: a PC
+               without Bookman Old Style must land on a font with predictable
+               metrics rather than on whatever the system default serif is. */
+            font-family: "Bookman Old Style", "Bookman Old Style Regular", Bookman, "URW Bookman L", Georgia, "Times New Roman", Times, serif;
             font-variant-numeric: lining-nums;
+            font-kerning: normal;
             line-height: 1.15;
             text-transform: capitalize;
+          }
+          /* Nothing may ever bleed outside the sheet, on any machine. */
+          .bill-paper {
+            overflow: hidden;
           }
           @media print {
             @page {
@@ -236,7 +338,17 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
           outline: 'none'
         }}
       >
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+        <div
+          ref={contentRef}
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            flexGrow: 1,
+            minHeight: 0,
+            minWidth: 0
+          }}
+        >
 
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: headerMargin, fontFamily: '"Times New Roman", Times, serif' }}>
@@ -375,10 +487,10 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
         </div>
 
         {/* Bottom section: Bank details and Clerk info */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 'auto', marginBottom: bottomMargin, fontSize: '10pt' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '14px', marginTop: 'auto', marginBottom: bottomMargin, fontSize: '10pt', minWidth: 0 }}>
 
           {/* Bank Details Box */}
-          <div style={{ border: '1px solid black', padding: '12px 26px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5pt', fontFamily: '"Bookman Old Style", Georgia, serif', fontWeight: '600', color: 'black', minWidth: '320px' }}>
+          <div style={{ border: '1px solid black', padding: '12px 26px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5pt', fontFamily: '"Bookman Old Style", Georgia, serif', fontWeight: '600', color: 'black', width: '320px', minWidth: 0, flexShrink: 1, boxSizing: 'border-box' }}>
             <div style={{ textDecoration: 'underline', marginBottom: '2px', fontWeight: 'bold' }}>BANK DETAILS</div>
             <div style={{ textTransform: 'uppercase' }}>{settings.advocateName}</div>
             <div style={{ textTransform: 'uppercase' }}>{bankLine}</div>
@@ -391,7 +503,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
           </div>
 
           {/* Clerk Details */}
-          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '1px', fontFamily: '"Times New Roman", Times, serif', fontSize: '11pt', color: 'black', whiteSpace: 'nowrap', marginTop: clerkMarginTop }}>
+          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '1px', fontFamily: '"Times New Roman", Times, serif', fontSize: '11pt', color: 'black', whiteSpace: 'nowrap', marginTop: clerkMarginTop, flexShrink: 0 }}>
             {/* Signature image removed; this keeps blank space to sign by hand.
                 To print a signature again, put the file at public/sign.png and
                 replace this spacer with:

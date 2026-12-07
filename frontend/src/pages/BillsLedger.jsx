@@ -13,6 +13,7 @@ import { getBillTotals, isNilItem, getForgoneFees, getForgoneItems } from '../ut
 import { saveAs } from 'file-saver';
 import html2pdf from 'html2pdf.js';
 import html2canvas from 'html2canvas';
+import { pdfOptions, waitForPaint } from '../utils/pdfExport';
 import { parseMemoNo } from '../utils/memoNo';
 
 const SkeletonRow = () => (
@@ -573,14 +574,11 @@ export default function BillsLedger() {
       captureArea.style.transform = 'none';
       captureArea.style.marginBottom = '0';
 
-      const opt = {
-        margin: 0,
-        filename: filename,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: 'avoid-all' }
-      };
+      // Let webfonts settle and the sheet finish its fit-to-page pass before
+      // rasterising, so the PDF matches the sheet on every machine.
+      await waitForPaint();
+
+      const opt = pdfOptions(filename, captureArea);
 
       if (window.showSaveFilePicker) {
         try {
