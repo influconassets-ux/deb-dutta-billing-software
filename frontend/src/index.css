@@ -688,7 +688,10 @@ button {
     position: relative !important;
     page-break-after: avoid !important;
     page-break-inside: avoid !important;
-    overflow: visible !important;
+    /* The sheet is a fixed A4 box; clipping here guarantees that nothing can
+       ever print outside the page, whatever fonts the machine has. The
+       fit-to-page pass in BillPreview makes sure there is nothing to clip. */
+    overflow: hidden !important;
     box-sizing: border-box !important;
   }
   

@@ -136,31 +136,48 @@ function useFitToPage(contentRef, deps) {
 
       if (neededHeight <= availHeight + 1 && neededWidth <= availWidth + 1) return;
 
-      // Hand the content the space it asked for, then re-measure once, because
-      // the extra room can change how the text wraps.
-      for (let pass = 0; pass < 2; pass += 1) {
+      // Lay the content out in a box big enough for it, then shrink that whole
+      // box back onto the page. Both dimensions use the same factor, so the
+      // design keeps its proportions exactly; it just gets slightly smaller.
+      let scale = 1;
+      for (let pass = 0; pass < 3; pass += 1) {
+        scale = Math.min(availHeight / neededHeight, availWidth / neededWidth);
+
+        // Sized so that, once scaled, the block lands on exactly the page area:
+        // it fills the sheet rather than floating short of the bottom edge.
+        const boxHeight = availHeight / scale;
+        const boxWidth = availWidth / scale;
+
         content.style.transform = 'none';
         content.style.flexGrow = '0';
-        content.style.height = `${neededHeight}px`;
-        content.style.width = `${neededWidth}px`;
-        const settledHeight = Math.max(neededHeight, content.scrollHeight);
-        const settledWidth = Math.max(neededWidth, content.scrollWidth);
-        if (settledHeight === neededHeight && settledWidth === neededWidth) break;
+        content.style.height = `${boxHeight}px`;
+        content.style.width = `${boxWidth}px`;
+
+        // The extra room can change how the text wraps, so measure again.
+        const settledHeight = Math.max(boxHeight, content.scrollHeight);
+        const settledWidth = Math.max(boxWidth, content.scrollWidth);
+        if (settledHeight <= boxHeight + 1 && settledWidth <= boxWidth + 1) break;
         neededHeight = settledHeight;
         neededWidth = settledWidth;
       }
 
-      const scale = Math.min(availHeight / neededHeight, availWidth / neededWidth);
       content.style.transformOrigin = 'top center';
       content.style.transform = `scale(${scale})`;
       // The unscaled box still takes up its full height in the flex column;
       // pull the leftover back so the sheet stays exactly A4 tall.
-      content.style.marginBottom = `${-(neededHeight - availHeight)}px`;
+      content.style.marginBottom = `${-(availHeight / scale - availHeight)}px`;
     };
 
     const schedule = () => {
       if (frame) cancelAnimationFrame(frame);
       frame = requestAnimationFrame(fit);
+    };
+
+    // Printing cannot wait for an animation frame: the browser paginates as
+    // soon as beforeprint returns, so this one has to be measured inline.
+    const fitNow = () => {
+      if (frame) { cancelAnimationFrame(frame); frame = null; }
+      fit();
     };
 
     schedule();
@@ -171,10 +188,28 @@ function useFitToPage(contentRef, deps) {
     }
 
     window.addEventListener('resize', schedule);
+    window.addEventListener('beforeprint', fitNow);
+    window.addEventListener('afterprint', schedule);
+
+    // Safari and some older engines never fire beforeprint; the print media
+    // query flipping is the equivalent signal there.
+    const printQuery = window.matchMedia ? window.matchMedia('print') : null;
+    const onPrintQuery = (e) => { if (e.matches) fitNow(); else schedule(); };
+    if (printQuery) {
+      if (printQuery.addEventListener) printQuery.addEventListener('change', onPrintQuery);
+      else if (printQuery.addListener) printQuery.addListener(onPrintQuery);
+    }
+
     return () => {
       cancelled = true;
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener('resize', schedule);
+      window.removeEventListener('beforeprint', fitNow);
+      window.removeEventListener('afterprint', schedule);
+      if (printQuery) {
+        if (printQuery.removeEventListener) printQuery.removeEventListener('change', onPrintQuery);
+        else if (printQuery.removeListener) printQuery.removeListener(onPrintQuery);
+      }
     };
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -302,13 +337,18 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
               height: 282mm !important;
               max-height: 282mm !important;
               min-height: 282mm !important;
-              padding: 1cm 2cm 0.8cm 2cm !important;
+              /* Identical to the on-screen padding on purpose. The fit-to-page
+                 pass measures the sheet as it is on screen; if printing used a
+                 different content box, that measurement would no longer hold
+                 and the content could land outside the page. */
+              padding: 1.2cm 2.2cm 1cm 2.2cm !important;
               box-sizing: border-box !important;
               margin: 0 auto !important;
               box-shadow: none !important;
               page-break-inside: avoid !important;
               page-break-after: avoid !important;
-              overflow: visible !important;
+              /* Hard guarantee: never print anything outside the sheet. */
+              overflow: hidden !important;
             }
           }
         `}
@@ -490,7 +530,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '14px', marginTop: 'auto', marginBottom: bottomMargin, fontSize: '10pt', minWidth: 0 }}>
 
           {/* Bank Details Box */}
-          <div style={{ border: '1px solid black', padding: '12px 26px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5pt', fontFamily: '"Bookman Old Style", Georgia, serif', fontWeight: '600', color: 'black', width: '320px', minWidth: 0, flexShrink: 1, boxSizing: 'border-box' }}>
+          <div style={{ border: '1px solid black', padding: '12px 26px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5pt', fontFamily: '"Bookman Old Style", Georgia, serif', fontWeight: '600', color: 'black', minWidth: '320px', flexShrink: 0, whiteSpace: 'nowrap', boxSizing: 'border-box' }}>
             <div style={{ textDecoration: 'underline', marginBottom: '2px', fontWeight: 'bold' }}>BANK DETAILS</div>
             <div style={{ textTransform: 'uppercase' }}>{settings.advocateName}</div>
             <div style={{ textTransform: 'uppercase' }}>{bankLine}</div>

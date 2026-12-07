@@ -15,12 +15,20 @@ if (process.env.CLIENT_URL && !allowedOrigins.includes(process.env.CLIENT_URL)) 
   allowedOrigins.push(process.env.CLIENT_URL);
 }
 
+// Any port on the dev machine. Vite moves to 5174, 5175, ... whenever the
+// previous port is already taken, so pinning a single localhost port means the
+// dev frontend randomly stops being able to reach the API.
+const isLocalhost = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
+
 app.use(cors({
   origin: function(origin, callback){
-    if(!origin || allowedOrigins.indexOf(origin) !== -1) {
+    if(!origin || allowedOrigins.indexOf(origin) !== -1 || isLocalhost(origin)) {
       callback(null, true);
     } else {
-      callback(new Error('Not allowed by CORS'));
+      // Reject by simply not sending the CORS headers. Throwing here turns a
+      // blocked origin into a 500 from the error handler, which hides the real
+      // cause behind a misleading server error.
+      callback(null, false);
     }
   },
   credentials: true,
