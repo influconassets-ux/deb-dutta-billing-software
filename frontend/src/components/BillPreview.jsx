@@ -114,7 +114,7 @@ function useFitToPage(contentRef, deps) {
 
     const reset = () => {
       content.style.transform = 'none';
-      content.style.transformOrigin = 'top center';
+      content.style.transformOrigin = 'top left';
       content.style.height = '';
       content.style.width = '100%';
       content.style.flexGrow = '1';
@@ -161,7 +161,7 @@ function useFitToPage(contentRef, deps) {
         neededWidth = settledWidth;
       }
 
-      content.style.transformOrigin = 'top center';
+      content.style.transformOrigin = 'top left';
       content.style.transform = `scale(${scale})`;
       // The unscaled box still takes up its full height in the flex column;
       // pull the leftover back so the sheet stays exactly A4 tall.
@@ -284,18 +284,22 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
   const headerMargin = '10px';
   const tableMargin = '15px';
   const bottomMargin = '15px';
-  const rowPadding = '12px 8px';
   const rowSpanPadding = '10px';
   const clerkMarginTop = '10px';
 
-  // Only minimize the table dynamically to prevent structure breaks
-  let tableZoom = 1;
+  // Adjust table font size and row padding with standard CSS instead of CSS
+  // `zoom` (which breaks glyph spacing and borders in Safari and html2canvas).
+  let tableFontSize = '12pt';
+  let rowPadding = '12px 8px';
   if (itemCount >= 6) {
-    tableZoom = 0.75;
+    tableFontSize = '10pt';
+    rowPadding = '6px 6px';
   } else if (itemCount >= 4) {
-    tableZoom = 0.85;
+    tableFontSize = '10.5pt';
+    rowPadding = '8px 6px';
   } else if (itemCount >= 2) {
-    tableZoom = 0.92;
+    tableFontSize = '11pt';
+    rowPadding = '10px 8px';
   }
 
   const cellBorders = { borderLeft: '1px solid black', borderRight: '1px solid black' };
@@ -455,7 +459,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
 
         {/* Table Section */}
         <div style={{ marginBottom: tableMargin, display: 'flex', justifyContent: 'center', flexGrow: 1, minHeight: 0 }}>
-          <table style={{ zoom: tableZoom, width: '100%', borderCollapse: 'collapse', textAlign: 'center', border: '1px solid black', fontSize: '12pt', height: '100%' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', textAlign: 'center', border: '1px solid black', fontSize: tableFontSize, height: '100%' }}>
             <thead>
               <tr>
                 <th style={{ border: '1px solid black', padding: '8px', fontWeight: 'normal', width: '45%' }}>Name of the Case</th>
@@ -472,7 +476,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
                         <td
                           {...interactiveProps('caseName', 'Case Name & Parties')}
                           rowSpan={bill.items.length + 1}
-                          style={{ ...cellBorders, padding: rowSpanPadding, verticalAlign: 'middle', whiteSpace: 'pre-line', textAlign: 'center' }}
+                          style={{ ...cellBorders, padding: rowSpanPadding, verticalAlign: 'middle', whiteSpace: 'pre-line', textAlign: 'center', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
                         >
                           {bill.courtName && bill.courtName.trim() && (
                             <>
@@ -489,10 +493,10 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
                           )}
                         </td>
                       )}
-                      <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center', fontStyle: item.itemType === 'remarks' ? 'italic' : 'normal' }}>
+                      <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center', fontStyle: item.itemType === 'remarks' ? 'italic' : 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                         <span data-field="item-nature">{renderWrappedLines(toTitleCase(item.nature), 28)}</span>
                       </td>
-                      <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center' }}>
+                      <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                         <span data-field="item-fees">{item.itemType === 'remarks' ? '' : (isNilValue(item.gm) || isNilValue(item.fees) ? 'NIL' : (item.fees ? `${item.fees}/-` : ''))}</span>
                       </td>
                     </tr>

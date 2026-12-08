@@ -127,7 +127,8 @@ export default function CreateBill() {
         // Let webfonts settle and the hidden sheet finish its fit-to-page pass
         // before rasterising, so the PDF matches the sheet on every machine.
         await waitForPaint();
-        const opt = pdfOptions(filename, elementRef.current);
+        const targetEl = (elementRef.current && elementRef.current.querySelector('.bill-paper')) || elementRef.current;
+        const opt = pdfOptions(filename, targetEl);
 
         if (window.showSaveFilePicker) {
           try {
@@ -135,17 +136,17 @@ export default function CreateBill() {
               suggestedName: filename,
               types: [{ description: 'PDF Document', accept: { 'application/pdf': ['.pdf'] } }]
             });
-            const pdfBlob = await html2pdf().set(opt).from(elementRef.current).outputPdf('blob');
+            const pdfBlob = await html2pdf().set(opt).from(targetEl).outputPdf('blob');
             const writable = await handle.createWritable();
             await writable.write(pdfBlob);
             await writable.close();
           } catch (e) {
             if (e.name !== 'AbortError') {
-              html2pdf().set(opt).from(elementRef.current).save();
+              await html2pdf().set(opt).from(targetEl).save();
             }
           }
         } else {
-          html2pdf().set(opt).from(elementRef.current).save();
+          await html2pdf().set(opt).from(targetEl).save();
         }
       };
 

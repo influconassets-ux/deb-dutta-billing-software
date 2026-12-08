@@ -187,7 +187,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
 
         {/* Table */}
         <div style={{ flexGrow: 1, marginBottom: '25px', display: 'flex', flexDirection: 'column' }}>
-          <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', border: '1px solid black' }}>
+          <table style={{ width: '100%', height: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', border: '1px solid black' }}>
             <thead>
               <tr>
                 <th style={{ border: '1px solid black', padding: '5px', textAlign: 'center' }}>

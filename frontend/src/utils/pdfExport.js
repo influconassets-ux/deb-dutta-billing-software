@@ -50,7 +50,6 @@ export function pdfOptions(filename, element) {
       scale: 2,
       dpi: 192,
       useCORS: true,
-      letterRendering: true,
       backgroundColor: '#ffffff',
       logging: false,
       // Pin the virtual viewport to the paper, so nothing reflows to the

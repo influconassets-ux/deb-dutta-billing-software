@@ -561,16 +561,20 @@ export default function BillsLedger() {
     // Strip only invalid Windows filename characters, allowing everything else
     const fileNameStr = rawFileName.replace(/[<>:"\\|?*]/g, '_').replace(/\s+/g, ' ');
 
-    try {
-      const captureArea = document.getElementById('preview-capture-area');
-      if (!captureArea) return;
+    const captureArea = document.getElementById('preview-capture-area');
+    if (!captureArea) return;
+    const billPaper = captureArea.querySelector('.bill-paper') || captureArea;
 
+    const originalTransform = captureArea.style.transform;
+    const originalMargin = captureArea.style.marginBottom;
+    const originalTransition = captureArea.style.transition;
+
+    try {
       const prefix = 'Bill';
       const filename = `${prefix}_${fileNameStr}.pdf`;
 
-      // Temporarily remove transform for accurate pdf rendering
-      const originalTransform = captureArea.style.transform;
-      const originalMargin = captureArea.style.marginBottom;
+      // Temporarily remove transform & transition immediately for accurate pdf rendering
+      captureArea.style.transition = 'none';
       captureArea.style.transform = 'none';
       captureArea.style.marginBottom = '0';
 
@@ -578,7 +582,7 @@ export default function BillsLedger() {
       // rasterising, so the PDF matches the sheet on every machine.
       await waitForPaint();
 
-      const opt = pdfOptions(filename, captureArea);
+      const opt = pdfOptions(filename, billPaper);
 
       if (window.showSaveFilePicker) {
         try {
@@ -588,29 +592,26 @@ export default function BillsLedger() {
           });
 
           // Generate PDF as blob first
-          const pdfBlob = await html2pdf().set(opt).from(captureArea).outputPdf('blob');
+          const pdfBlob = await html2pdf().set(opt).from(billPaper).outputPdf('blob');
 
           const writable = await handle.createWritable();
           await writable.write(pdfBlob);
           await writable.close();
         } catch (e) {
           if (e.name !== 'AbortError') {
-            html2pdf().set(opt).from(captureArea).save();
+            await html2pdf().set(opt).from(billPaper).save();
           }
         }
       } else {
-        html2pdf().set(opt).from(captureArea).save();
+        await html2pdf().set(opt).from(billPaper).save();
       }
-
-      // Restore transform
-      setTimeout(() => {
-        captureArea.style.transform = originalTransform;
-        captureArea.style.marginBottom = originalMargin;
-      }, 100);
-
     } catch (err) {
       console.error("PDF Generation error:", err);
       showAlert('Failed to generate PDF document. See console for details.', 'error');
+    } finally {
+      captureArea.style.transform = originalTransform;
+      captureArea.style.marginBottom = originalMargin;
+      captureArea.style.transition = originalTransition;
     }
   };
 
