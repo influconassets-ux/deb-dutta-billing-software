@@ -1,11 +1,10 @@
 import React, { useRef, useLayoutEffect } from 'react';
 import { getBillTotals, isNilValue } from '../utils/billTotals';
-import { toTitleCase, splitCaseName } from '../utils/caseHelper';
+import { splitCaseName } from '../utils/caseHelper';
 
 const renderCaseName = (caseName) => {
   if (!caseName) return '';
-  const titleCased = toTitleCase(caseName);
-  const split = splitCaseName(titleCased);
+  const split = splitCaseName(caseName);
   if (split) {
     return (
       <>
@@ -15,7 +14,7 @@ const renderCaseName = (caseName) => {
       </>
     );
   }
-  return titleCased;
+  return caseName;
 };
 
 const splitTextIntoLines = (text, maxChars = 45) => {
@@ -319,7 +318,6 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
             font-variant-numeric: lining-nums;
             font-kerning: normal;
             line-height: 1.15;
-            text-transform: capitalize;
           }
           /* Nothing may ever bleed outside the sheet, on any machine. */
           .bill-paper {
@@ -397,13 +395,13 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: headerMargin, fontFamily: '"Times New Roman", Times, serif' }}>
           <div style={{ fontSize: '22pt', marginBottom: '3pt', color: 'black', fontWeight: 'normal' }}>
-            {toTitleCase(settings.advocateName)}
+            {settings.advocateName}
           </div>
           <div style={{ fontSize: '15pt', marginBottom: '3pt', color: 'black', fontWeight: 'normal' }}>
-            {toTitleCase(settings.designation)}
+            {settings.designation}
           </div>
           <div style={{ fontSize: '17pt', color: 'black', fontWeight: 'normal' }}>
-            {toTitleCase(settings.court)}
+            {settings.court}
           </div>
         </div>
 
@@ -418,7 +416,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
               data-field="briefedBy"
               style={{ marginLeft: '10px', whiteSpace: 'pre-line', textAlign: 'left' }}
             >
-              {toTitleCase(bill.briefedBy)}
+              {bill.briefedBy}
             </span>
           </div>
         </div>
@@ -480,7 +478,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
                         >
                           {bill.courtName && bill.courtName.trim() && (
                             <>
-                              <span data-field="courtName">{toTitleCase(bill.courtName.trim())}</span>
+                              <span data-field="courtName">{bill.courtName.trim()}</span>
                               <br />
                             </>
                           )}
@@ -494,7 +492,7 @@ export default function BillPreview({ settings, bill, onFieldClick = null, onSav
                         </td>
                       )}
                       <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center', fontStyle: item.itemType === 'remarks' ? 'italic' : 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                        <span data-field="item-nature">{renderWrappedLines(toTitleCase(item.nature), 28)}</span>
+                        <span data-field="item-nature">{renderWrappedLines(item.nature, 28)}</span>
                       </td>
                       <td {...interactiveProps('items', 'Ledger Items')} style={{ ...cellBorders, padding: rowPadding, verticalAlign: 'top', textAlign: 'center', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                         <span data-field="item-fees">{item.itemType === 'remarks' ? '' : (isNilValue(item.gm) || isNilValue(item.fees) ? 'NIL' : (item.fees ? `${item.fees}/-` : ''))}</span>

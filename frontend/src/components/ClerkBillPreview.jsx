@@ -1,13 +1,12 @@
 import React, { useRef } from 'react';
 import { numberToWords } from '../utils/numberToWords';
 import { getBillTotals } from '../utils/billTotals';
-import { toTitleCase, splitCaseName } from '../utils/caseHelper';
+import { splitCaseName } from '../utils/caseHelper';
 import { parseMemoNo } from '../utils/memoNo';
 
 const renderCaseName = (caseName) => {
   if (!caseName) return '';
-  const titleCased = toTitleCase(caseName);
-  const split = splitCaseName(titleCased);
+  const split = splitCaseName(caseName);
   if (split) {
     return (
       <>
@@ -17,7 +16,7 @@ const renderCaseName = (caseName) => {
       </>
     );
   }
-  return titleCased;
+  return caseName;
 };
 
 const readField = (root, field, { preserveNewlines = false } = {}) => {
@@ -88,7 +87,6 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
             font-variant-numeric: lining-nums;
             line-height: 1.15;
             color: black;
-            text-transform: capitalize;
           }
           .small-caps {
             font-variant: small-caps;
@@ -211,7 +209,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
                       <div {...interactiveProps('caseName', 'Case Details')} style={{ fontSize: '16px', marginBottom: '40px', whiteSpace: 'pre-line', borderRadius: '4px' }}>
                         {bill.courtName && bill.courtName.trim() && (
                           <>
-                            <span data-field="courtName">{toTitleCase(bill.courtName.trim())}</span>
+                            <span data-field="courtName">{bill.courtName.trim()}</span>
                             <br />
                           </>
                         )}
@@ -232,7 +230,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
                       <div style={{ whiteSpace: 'nowrap' }}>
                         To Clerkage In Respect Of Memo No. &nbsp;&nbsp;&nbsp; {bill.memoNo}. &nbsp;&nbsp;&nbsp; Dated: {bill.date}
                       </div>
-                      <div style={{ marginTop: '8px' }}>Of Mr. {toTitleCase(settings.advocateName || 'Debdatta Saha')}, Advocate</div>
+                      <div style={{ marginTop: '8px' }}>Of Mr. {settings.advocateName || 'Debdatta Saha'}, Advocate</div>
                     </div>
                   </div>
                 </td>
@@ -264,7 +262,7 @@ export default function ClerkBillPreview({ settings, bill, onFieldClick = null, 
         {/* Clerk To section above line */}
         <div style={{ textAlign: 'right', marginBottom: '5px' }}>
           <span className="small-caps" style={{ fontSize: '14px' }}>
-            Clerk To: Mr. {toTitleCase(settings.advocateName || 'Debdatta Saha')}, Advocate
+            Clerk To: Mr. {settings.advocateName || 'Debdatta Saha'}, Advocate
           </span>
         </div>
 

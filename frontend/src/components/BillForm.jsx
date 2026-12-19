@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { getLedger, getCachedLedger } from '../utils/storage';
 import { nextMemoNo } from '../utils/memoNo';
-import { toTitleCase, splitCaseName } from '../utils/caseHelper';
+import { splitCaseName } from '../utils/caseHelper';
 import { getBillTotals, isNilItem } from '../utils/billTotals';
 import { Search, ChevronDown, FileText, Briefcase, Plus, Trash2, Calendar, Hash, Building, User, GripVertical, Lock } from 'lucide-react';
 
@@ -105,12 +105,7 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    const excludeFields = ['date', 'memoNo', 'caseNumber', 'remarks'];
-    let finalValue = value;
-    if (!excludeFields.includes(name) && typeof value === 'string') {
-      finalValue = toTitleCase(value);
-    }
-    onChange({ ...bill, [name]: finalValue });
+    onChange({ ...bill, [name]: value });
   };
 
   const getCaseDetails = () => {
@@ -226,8 +221,7 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
   };
 
   const handleParty1Change = (e) => {
-    let val = toTitleCase(e.target.value);
-    e.target.value = val;
+    const val = e.target.value;
     const isInsertion = e.nativeEvent.inputType === 'insertText' || !e.nativeEvent.inputType;
     
     if (isInsertion && val.length > 0) {
@@ -246,8 +240,7 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
   };
 
   const handleParty2Change = (e) => {
-    let val = toTitleCase(e.target.value);
-    e.target.value = val;
+    const val = e.target.value;
     const isInsertion = e.nativeEvent.inputType === 'insertText' || !e.nativeEvent.inputType;
     
     if (isInsertion && val.length > 0) {
@@ -266,8 +259,7 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
   };
 
   const handleOthersTextChange = (e) => {
-    let val = toTitleCase(e.target.value);
-    e.target.value = val;
+    const val = e.target.value;
     const isInsertion = e.nativeEvent.inputType === 'insertText' || !e.nativeEvent.inputType;
     
     if (isInsertion && val.length > 0) {
@@ -301,8 +293,7 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
   };
 
   const handleBriefedByChange = (e) => {
-    let val = toTitleCase(e.target.value);
-    e.target.value = val;
+    const val = e.target.value;
     const isInsertion = e.nativeEvent.inputType === 'insertText' || !e.nativeEvent.inputType;
     
     if (isInsertion && val.length > 0) {
@@ -346,11 +337,7 @@ export default function BillForm({ bill, onChange, isRough = false, highlightFie
 
   const handleItemChange = (index, field, value) => {
     const newItems = [...bill.items];
-    let finalValue = value;
-    if (typeof value === 'string' && field === 'nature' && newItems[index]?.itemType !== 'remarks') {
-      finalValue = toTitleCase(value);
-    }
-    const updatedItem = { ...newItems[index], [field]: finalValue };
+    const updatedItem = { ...newItems[index], [field]: value };
     
     // Auto-calculate fees when GM is entered (1 GM = 17 Rs)
     if (field === 'gm') {

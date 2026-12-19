@@ -378,11 +378,15 @@ export default function BillsLedger() {
     }
   }, [columnFilters, searchTerm, filterYear, filterStatus]);
 
-  const grandTotal = useMemo(() => {
-    return filteredLedger.reduce((total, bill) => {
-      const billTotal = getBillTotals(bill).total;
-      return total + billTotal;
-    }, 0);
+  // Filtered totals, split so the card can show the figure with or without clerkage.
+  const { grandTotal, grandTotalExClerkage, grandClerkage } = useMemo(() => {
+    return filteredLedger.reduce((acc, bill) => {
+      const { total, clerkage } = getBillTotals(bill);
+      acc.grandTotal += total;
+      acc.grandClerkage += clerkage;
+      acc.grandTotalExClerkage += total - clerkage;
+      return acc;
+    }, { grandTotal: 0, grandTotalExClerkage: 0, grandClerkage: 0 });
   }, [filteredLedger]);
 
   const nilActualTotal = useMemo(
@@ -879,11 +883,26 @@ export default function BillsLedger() {
                 </>
               )}
 
-              <div style={{ padding: '12px 25px', display: 'flex', alignItems: 'center', gap: '15px', borderRadius: '4px', backgroundColor: '#1A1A1A', border: '1px solid #333', flex: '1 1 auto', justifyContent: 'center' }}>
-                <div style={{ color: '#888', fontSize: '0.95rem', fontWeight: '600' }}>Total Fees (Filtered)</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '1.4rem', fontWeight: '800', color: '#D4AF37' }}>
-                  <IndianRupee size={20} /> {grandTotal.toLocaleString()}
+              {/* Total card: the payable figure stays the hero, with the fees + clerkage
+                  arithmetic shown beside it so nothing is hidden behind a mode. */}
+              <div style={{ padding: '12px 22px', display: 'flex', alignItems: 'center', gap: '22px', borderRadius: '4px', backgroundColor: '#1A1A1A', border: '1px solid #333', flex: '1 1 auto', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ color: '#888', fontSize: '0.72rem', fontWeight: '700', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                    Total Fees (Filtered)
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '2px', fontSize: '1.5rem', fontWeight: '800', color: '#D4AF37', lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>
+                    <IndianRupee size={20} /> {grandTotal.toLocaleString('en-IN')}
+                  </div>
                 </div>
+
+                {grandClerkage > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'auto auto', columnGap: '14px', rowGap: '3px', fontSize: '0.8rem', fontWeight: '600', borderLeft: '1px solid #333', paddingLeft: '22px', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ color: '#888' }}>Fees only</span>
+                    <span style={{ color: '#ddd', textAlign: 'right' }}>₹{grandTotalExClerkage.toLocaleString('en-IN')}</span>
+                    <span style={{ color: '#888' }}>Clerkage</span>
+                    <span style={{ color: '#ddd', textAlign: 'right' }}>+ ₹{grandClerkage.toLocaleString('en-IN')}</span>
+                  </div>
+                )}
               </div>
 
               {nilActualTotal > 0 && (

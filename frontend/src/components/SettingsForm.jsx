@@ -1,21 +1,11 @@
 import React, { useState } from 'react';
-import { toTitleCase } from '../utils/caseHelper';
 
 export default function SettingsForm({ settings, onChange, onSave, onResetPassword }) {
   const [activeTab, setActiveTab] = useState('advocate'); // 'advocate' or 'clerk'
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    
-    // Fields that should NOT be title-cased
-    const excludeFields = ['email', 'phone', 'accountNo', 'ifsc', 'micr', 'pan', 'clerkPhone', 'clerkAccountNo', 'clerkIfsc', 'clerkMicr', 'clerkPan', 'forgotPasswordPhone'];
-    
-    let finalValue = value;
-    if (!excludeFields.includes(name) && typeof value === 'string') {
-      finalValue = toTitleCase(value);
-    }
-    
-    onChange({ ...settings, [name]: finalValue });
+    onChange({ ...settings, [name]: value });
   };
 
   return (
